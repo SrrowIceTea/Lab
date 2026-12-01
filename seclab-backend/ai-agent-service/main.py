@@ -397,7 +397,7 @@ class TrainingGenerateQuestionSetRequest(BaseModel):
     knowledgeTags: list[str] = Field(default_factory=list)
     difficulty: int
     questionType: str
-    count: Optional[int] = 7
+    count: Optional[int] = 4
     source: Optional[str] = "student_profile_snapshot"
 
 
@@ -1681,7 +1681,7 @@ async def training_submit_and_rebuild(req: TrainingSubmitRequest):
 @app.post("/api/training/generated-question/{generated_question_id}/submit")
 async def submit_generated_training_question(generated_question_id: str, req: GeneratedQuestionSubmitRequest):
     try:
-        result = submit_generated_question_answer(
+        result = await submit_generated_question_answer(
             generated_question_id=generated_question_id,
             user_id=req.userId,
             answer=req.answer,

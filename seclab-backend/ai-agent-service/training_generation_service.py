@@ -77,14 +77,14 @@ def build_training_context_package(request: dict[str, Any], diagnose_result: dic
 def build_question_generation_prompt(training_context: dict[str, Any]) -> str:
     context_json = json.dumps(training_context, ensure_ascii=False)
     return f"""
-你是 SecLab 个性化训练出题服务。请只基于给定训练上下文包出题，不要编造画像以外的学生隐私。
+你是立心 LMS 的人工智能通识教学出题服务，面向中学生。请只基于给定训练上下文包出题，不要编造画像以外的学生隐私。
 
 输出必须是一个 JSON 对象，不能包含 Markdown，结构如下：
 {{
   "questions": [
     {{
       "question_type": "single_choice | fill_blank | short_answer",
-      "knowledge_point_id": 101,
+      "knowledge_point_id": 1001,
       "module_id": 4,
       "task_id": 1,
       "difficulty": "medium",
@@ -101,10 +101,11 @@ def build_question_generation_prompt(training_context: dict[str, Any]) -> str:
 
 约束：
 1. 必须覆盖 single_choice、fill_blank、short_answer 三类题型，除非 question_count 小于 3。
-2. single_choice 必须有 4 个 options，answer 必须是 A/B/C/D。
+2. single_choice 必须有 4 个 options，answer 必须是 A/B/C/D，干扰项要贴近学生的常见误解。
 3. fill_blank 必须有 answer 和 explanation。
 4. short_answer 必须有 reference_answer 和 scoring_rubric，scoring_rubric 至少 2 条。
-5. 不要输出自然语言说明，只输出 JSON。
+5. 题目必须围绕给定知识点的核心概念、原理与应用场景，语言贴近中学生认知水平，不得编造事实或数据。
+6. 不要输出自然语言说明，只输出 JSON。
 
 训练上下文包：
 {context_json}
@@ -120,7 +121,7 @@ async def _call_llm_for_questions(prompt: str, user_id: Any) -> tuple[Optional[l
     user_id 仅保留用于兼容既有调用方，本地 chat_json 不按会话用户区分。
     """
     messages = llm_client.build_messages(
-        "你是 SecLab 个性化训练出题助手。严格只输出题目 JSON，不要输出 Markdown 代码块或任何解释文字。",
+        "你是立心 LMS 的人工智能通识教学出题助手。严格只输出题目 JSON，不要输出 Markdown 代码块或任何解释文字。",
         prompt,
     )
     try:
@@ -165,15 +166,15 @@ def _fallback_question(
             "task_id": task_id,
             "difficulty": difficulty,
             "title": f"{kp_name} 选择题",
-            "stem": f"围绕「{kp_name}」，下列哪一项最符合安全实验中的正确处理思路？",
+            "stem": f"围绕「{kp_name}」，下列哪一项最符合人工智能课程中的理解与应用思路？",
             "options": [
-                "A. 直接重复失败 payload，不分析过滤条件",
-                "B. 先识别输入限制和上下文，再选择对应绕过方式",
-                "C. 只依赖提示，不记录实验现象",
-                "D. 跳过验证，直接提交答案",
+                "A. 只记住结论，不说明前提条件",
+                "B. 先说明概念含义与适用场景，再给出判断依据",
+                "C. 用与主题无关的例子替代分析",
+                "D. 忽略条件差异，直接套用同一结论",
             ],
             "answer": "B",
-            "explanation": f"针对 {kp_name}，应先定位限制条件和上下文，再选择匹配的验证与绕过方式。",
+            "explanation": f"理解「{kp_name}」需要先明确概念的前提与适用条件，再结合场景作出判断，而不是背结论。",
         }
     if qtype == "fill_blank":
         return {
@@ -183,9 +184,9 @@ def _fallback_question(
             "task_id": task_id,
             "difficulty": difficulty,
             "title": f"{kp_name} 填空题",
-            "stem": f"当题目暴露出「{kp_name}」相关弱点时，应先记录失败现象，再定位输入过滤规则和____。",
-            "answer": "执行上下文",
-            "explanation": "多数 Web 安全题需要同时判断过滤规则与执行/解析上下文，才能选择稳定 payload。",
+            "stem": f"学习「{kp_name}」时，除了记住定义，还需要说明它的____，才能判断在什么场景下适用。",
+            "answer": "前提条件与适用场景",
+            "explanation": "人工智能概念大多有明确的前提与适用范围，脱离条件直接套用结论是最常见的理解偏差。",
         }
     return {
         "question_type": "short_answer",
@@ -194,14 +195,14 @@ def _fallback_question(
         "task_id": task_id,
         "difficulty": difficulty,
         "title": f"{kp_name} 简答题",
-        "stem": f"请说明你会如何验证并改进「{kp_name}」相关实验中的一次失败尝试。",
-        "reference_answer": f"先复盘失败输入、响应和报错，确认 {kp_name} 的限制点；再提出最小变更 payload 验证假设；最后记录成功条件、失败原因和可复用的防御建议。",
-        "answer": f"先复盘失败输入、响应和报错，确认 {kp_name} 的限制点；再提出最小变更 payload 验证假设；最后记录成功条件、失败原因和可复用的防御建议。",
-        "explanation": "简答题重点考察是否能把失败证据转化为下一步验证，而不是只背 payload。",
+        "stem": f"请结合「{kp_name}」，说明它的核心含义，并举一个能体现该知识点的具体例子。",
+        "reference_answer": f"先说明「{kp_name}」的核心含义与前提条件，再给出一个具体例子，并指出例子中各个要素如何对应这一知识点。",
+        "answer": f"先说明「{kp_name}」的核心含义与前提条件，再给出一个具体例子，并指出例子中各个要素如何对应这一知识点。",
+        "explanation": "简答题重点考察能否用自己的话解释概念并举例，而不是复述定义。",
         "scoring_rubric": [
-            "能指出失败证据和限制条件",
-            "能提出下一步可验证的 payload 或实验步骤",
-            "能总结防御或复盘要点",
+            "能准确说明知识点的核心含义",
+            "能给出贴切的具体例子",
+            "能指出例子与知识点的对应关系",
         ],
     }
 
@@ -211,7 +212,7 @@ def _fallback_questions(training_context: dict[str, Any]) -> list[dict[str, Any]
     question_types = _normalize_question_types(constraints.get("question_types"))
     question_count = max(1, min(_safe_int(constraints.get("question_count"), 5), 10))
     difficulty = str(constraints.get("difficulty") or "medium")
-    weak_kps = training_context.get("weak_knowledge_points") or [{"name": "综合基础知识", "knowledge_point_id": None}]
+    weak_kps = training_context.get("weak_knowledge_points") or [{"name": "人工智能通识基础", "knowledge_point_id": None}]
 
     questions = []
     for index in range(question_count):
@@ -231,7 +232,7 @@ def _normalize_questions(
     question_types = _normalize_question_types(constraints.get("question_types"))
     question_count = max(1, min(_safe_int(constraints.get("question_count"), 5), 10))
     difficulty = str(constraints.get("difficulty") or "medium")
-    weak_kps = training_context.get("weak_knowledge_points") or [{"knowledge_point_id": None, "name": "综合基础知识"}]
+    weak_kps = training_context.get("weak_knowledge_points") or [{"knowledge_point_id": None, "name": "人工智能通识基础"}]
 
     if force_fallback or not questions:
         questions = _fallback_questions(training_context)

@@ -501,7 +501,7 @@ class KnowledgeAnalysisService:
             raise ValueError("当前知识点暂无可分析的有效作答")
         self.repository.begin(teacher_id, class_id, course_id, knowledge_point_id)
         prompt = (
-            "你是网络安全实验课教师助理。只能根据给定知识点证据返回JSON。"
+            "你是人工智能通识课教师助理。只能根据给定知识点证据返回JSON。"
             "字段必须是overallConclusion、commonMistakes、teachingAdvice、exercises。"
             "exercises必须正好三道，role分别为FOUNDATION、CONSOLIDATION、TRANSFER，"
             "每道包含questionType、stem、options、standardAnswer、explanation、difficulty、generationRationale。"
@@ -534,7 +534,7 @@ class KnowledgeAnalysisService:
     async def regenerate_exercise(self, teacher_id: int, class_id: int, exercise_id: int):
         current = self.repository.get_exercise(teacher_id, class_id, exercise_id)
         prompt = (
-            "你是网络安全实验课教师助理。请重新生成一道与原题相同角色的例题，只返回JSON对象，"
+            "你是人工智能通识课教师助理。请重新生成一道与原题相同角色的例题，只返回JSON对象，"
             "字段为role、questionType、stem、options、standardAnswer、explanation、difficulty、generationRationale。"
             "不得改变role。原题：" + _dumps(current)
         )

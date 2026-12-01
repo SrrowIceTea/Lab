@@ -970,59 +970,91 @@ def _pick_first_match(
 def _build_recommendations(scores: dict[str, float], catalog: dict[str, list[dict[str, Any]]]) -> list[dict[str, Any]]:
     courses = catalog.get("courses", [])
     modules = catalog.get("modules", [])
+    # 课程目录已对齐「立心之约·中学生人工智能微课」十讲，推荐只围绕 AI 讲次展开。
+    # module_keywords 保持为空：现有 module 仍是早期的 Web 安全实验，不应再被推荐命中。
     rules = {
         "knowledge_mastery_score": {
-            "title": "基础题目复习与课程回补",
-            "reason_template": "知识掌握度偏低，优先回补基础理论和题目复习模块。",
+            "title": "AI 基础概念复习与课程回补",
+            "reason_template": "知识掌握度偏低，优先回补人工智能通识概念与课程核心要点。",
             "action": "开始训练",
-            "module_keywords": ["sql注入基础", "sql 注入基础", "xss", "文件上传", "中间件", "基础实验"],
-            "course_keywords": ["sql注入", "xss", "文件上传", "中间件"],
+            "module_keywords": [],
+            "course_keywords": ["人工智能通识", "通用人工智能", "现状与趋势", "认知推理", "机器学习"],
         },
         "troubleshooting_score": {
-            "title": "排障实验与错误复盘",
-            "reason_template": "排障能力偏低，建议围绕排查、修复与实战复盘类资源补强。",
+            "title": "实验排障与错误复盘",
+            "reason_template": "排障能力偏低，建议围绕实验现象观察、失败原因定位与结果复盘补强。",
             "action": "开始训练",
-            "module_keywords": ["实战", "综合", "突破", "排查", "修复", "漏洞"],
-            "course_keywords": ["防御", "分析", "网络安全"],
+            "module_keywords": [],
+            "course_keywords": ["机器学习", "智能机器人", "路径规划", "定位与导航", "仿真模拟"],
         },
         "autonomy_score": {
-            "title": "低提示依赖的自主实验",
-            "reason_template": "自主探索能力偏低，建议先完成基础到中等难度的独立实操实验。",
+            "title": "低提示依赖的自主微课任务",
+            "reason_template": "自主探索能力偏低，建议先完成难度适中、可独立完成的通识微课。",
             "action": "开始训练",
-            "module_keywords": ["基础", "入门", "实践", "实验"],
-            "course_keywords": ["概述", "基础"],
+            "module_keywords": [],
+            "course_keywords": ["人工智能通识", "计算机视觉", "人工智能音乐", "学科建设", "人工智能在北大"],
         },
         "ai_collaboration_score": {
-            "title": "AI 协作式训练任务",
-            "reason_template": "AI 协作能力偏低，建议选择适合分析、审计与防御方案讨论的任务。",
+            "title": "AI 协作式学习任务",
+            "reason_template": "AI 协作能力偏低，建议选择适合与 AI 多轮讨论、追问与方案改写的主题。",
             "action": "开始训练",
-            "module_keywords": ["漏洞分析", "代码审计", "错误分析", "防御", "方法论", "框架漏洞", "代码审计进阶"],
-            "course_keywords": ["分析", "防御", "网络安全"],
+            "module_keywords": [],
+            "course_keywords": ["大语言模型", "自然语言处理", "多智能体", "博弈论", "语义理解"],
         },
         "engagement_score": {
-            "title": "短周期入门实验",
-            "reason_template": "学习投入度偏低，建议先完成低难度、短周期、容易完成的模块。",
+            "title": "短周期入门微课",
+            "reason_template": "学习投入度偏低，建议先完成低难度、短时长的入门微课，尽快建立正反馈。",
             "action": "开始训练",
-            "module_keywords": ["基础", "xss", "命令注入", "实验"],
-            "course_keywords": ["xss", "概述"],
+            "module_keywords": [],
+            "course_keywords": ["人工智能通识", "现状与趋势", "人工智能音乐", "人工智能在北大", "人工智能"],
             "module_predicate": lambda row: int(row.get("difficulty") or 0) in (1, 2),
             "course_predicate": lambda row: int(row.get("difficulty") or 0) in (1, 2),
         },
     }
     recommendations: list[dict[str, Any]] = []
+    used_course_ids: set[int] = set()
     for key, rule in rules.items():
         score = float(scores.get(key) or 0)
         if score >= 60:
             continue
+        base_course_predicate = rule.get("course_predicate")
+
+        def course_predicate(row, _base=base_course_predicate, _used=used_course_ids):
+            if _base and not _base(row):
+                return False
+            return int(row.get("id") or 0) not in _used
+
+        # 优先给每个维度匹配一门还没被占用的微课，避免五张推荐卡都指向同一讲
+        matched_course = _pick_first_match(
+            courses,
+            rule.get("course_keywords", []),
+            predicate=course_predicate,
+        )
+        if matched_course is None:
+            # 关键词没命中时，从尚未占用、且满足难度条件的课程里选难度最低的一门，
+            # 保证五张卡片指向不同讲次且始终可跳转
+            remaining = [
+                row
+                for row in courses
+                if int(row.get("id") or 0) not in used_course_ids
+                and (base_course_predicate is None or base_course_predicate(row))
+            ]
+            if remaining:
+                matched_course = min(
+                    remaining,
+                    key=lambda row: (int(row.get("difficulty") or 0), int(row.get("id") or 0)),
+                )
+            elif base_course_predicate is not None:
+                # 满足难度条件的课程都被占满时，放宽难度再兜一次
+                matched_course = _pick_first_match(
+                    courses,
+                    rule.get("course_keywords", []),
+                    predicate=base_course_predicate,
+                )
         matched_module = _pick_first_match(
             modules,
             rule.get("module_keywords", []),
             predicate=rule.get("module_predicate"),
-        )
-        matched_course = _pick_first_match(
-            courses,
-            rule.get("course_keywords", []),
-            predicate=rule.get("course_predicate"),
         )
         priority = "high" if score < 40 else "medium"
         recommendation_type = "GENERAL"
@@ -1030,9 +1062,21 @@ def _build_recommendations(scores: dict[str, float], catalog: dict[str, list[dic
         module_id = None
         difficulty = None
         knowledge_tags = build_knowledge_tags(rule["title"], rule["reason_template"], [DIMENSION_LABELS[key]])
-        reason_suffix = "当前没有匹配到可直接跳转的真实课程或模块资源。"
+        reason_suffix = "当前没有匹配到可直接跳转的课程或实验资源。"
         title = rule["title"]
-        if matched_module:
+        if matched_course:
+            recommendation_type = "COURSE"
+            course_id = int(matched_course.get("id"))
+            used_course_ids.add(course_id)
+            difficulty = int(matched_course.get("difficulty") or 0) or None
+            title = str(matched_course.get("course_name") or title)
+            knowledge_tags = build_knowledge_tags(
+                title,
+                str(matched_course.get("course_description") or ""),
+                [str(matched_course.get("type") or ""), str(matched_course.get("tags") or ""), DIMENSION_LABELS[key]],
+            )
+            reason_suffix = f"已匹配人工智能微课「{title}」。"
+        elif matched_module:
             recommendation_type = "MODULE"
             module_id = int(matched_module.get("module_id"))
             difficulty = int(matched_module.get("difficulty") or 0) or None
@@ -1043,17 +1087,6 @@ def _build_recommendations(scores: dict[str, float], catalog: dict[str, list[dic
                 [str(matched_module.get("type") or ""), DIMENSION_LABELS[key]],
             )
             reason_suffix = f"已匹配真实模块「{title}」。"
-        elif matched_course:
-            recommendation_type = "COURSE"
-            course_id = int(matched_course.get("id"))
-            difficulty = int(matched_course.get("difficulty") or 0) or None
-            title = str(matched_course.get("course_name") or title)
-            knowledge_tags = build_knowledge_tags(
-                title,
-                str(matched_course.get("course_description") or ""),
-                [str(matched_course.get("type") or ""), str(matched_course.get("tags") or ""), DIMENSION_LABELS[key]],
-            )
-            reason_suffix = f"已匹配真实课程「{title}」。"
         recommendations.append(
             {
                 "id": f"{DIMENSION_CODES[key]}-{module_id or course_id or 'general'}",

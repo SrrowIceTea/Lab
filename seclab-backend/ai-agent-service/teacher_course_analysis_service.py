@@ -473,7 +473,7 @@ async def run_course_analysis(class_id: int, course_id: int, current_user: dict[
     COURSE_ANALYSIS_REPOSITORY.begin(teacher_id, class_id, course_id, scope, student_id or 0, cutoff)
     provider_message = None
     result = None
-    prompt = "你是网络安全课程教师助理。请只根据给定课程作答证据返回JSON，字段包括overallComment、knowledgeFindings、representativeMistakes、teachingSuggestions；不得按五维画像组织结论。证据：" + json.dumps(evidence, ensure_ascii=False)
+    prompt = "你是人工智能通识课程教师助理。请只根据给定课程作答证据返回JSON，字段包括overallComment、knowledgeFindings、representativeMistakes、teachingSuggestions；不得按五维画像组织结论。证据：" + json.dumps(evidence, ensure_ascii=False)
     try:
         payload = await asyncio.wait_for(
             _call_dify_for_student_analysis(

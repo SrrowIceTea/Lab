@@ -473,7 +473,7 @@ export interface TrainingQuestionSetRequest {
     courseId?: number | null;
     knowledgeTags?: string[];
     difficulty: number;
-    questionType: "SHORT_ANSWER";
+    questionType: "SHORT_ANSWER" | "MCQ" | "MIXED";
     count?: number;
     source: "student_profile_snapshot" | "teacher_assignment";
 }
@@ -525,9 +525,10 @@ export interface TrainingQuestionSetItem {
     generatedQuestionId: string;
     title: string;
     stem: string;
-    questionType: "SHORT_ANSWER" | string;
+    questionType: "SHORT_ANSWER" | "MCQ" | string;
     difficulty?: number | null;
     knowledgeTags: string[];
+    options?: string[] | null;
 }
 
 export interface TrainingQuestionSetResponse {
@@ -572,6 +573,11 @@ export interface GeneratedQuestionAnswerSubmitResponse {
     keywordHits: string[];
     keywordMisses: string[];
     suggestion: string;
+    suggestions?: string[];
+    improvedAnswer?: string;
+    gradedBy?: string;
+    correctOption?: string | null;
+    chosenOption?: string | null;
     submittedAt: string;
     learningEventId?: string;
     profileRebuildTriggered?: boolean;

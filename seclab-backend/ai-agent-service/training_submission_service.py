@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 from datetime import datetime
@@ -7,9 +8,13 @@ from difflib import SequenceMatcher
 from math import ceil
 from typing import Any, Optional
 
+import llm_client
 from event_repository import save_learning_event
 from question_repository import question_numeric_id
 from training_repository import get_generated_question, get_training_session, save_generated_question_attempt
+
+# 主观题 AI 评判：超时后回退到规则打分，避免前端一直转圈
+AI_GRADING_TIMEOUT_SECONDS = 30.0
 
 
 class GeneratedQuestionSubmissionError(Exception):
@@ -237,7 +242,184 @@ def _score_answer(question: dict[str, Any], answer: str) -> dict[str, Any]:
     }
 
 
-def submit_generated_question_answer(
+def _option_letter(value: Any) -> str:
+    text = str(value or "").strip().upper()
+    if not text:
+        return ""
+    match = re.match(r"^([A-D])(?:[\.、．:：)）]|\s|$)", text)
+    return match.group(1) if match else ""
+
+
+def _score_mcq(question: dict[str, Any], answer: str) -> dict[str, Any]:
+    """客观题判分：只看选项字母是否一致，给出正误解析与复习建议。"""
+    raw_ai = question.get("raw_ai") or {}
+    correct = _option_letter(raw_ai.get("correctOption") or raw_ai.get("correct_option"))
+    if not correct:
+        correct = _option_letter(question.get("standard_answer") or question.get("reference_answer"))
+    options = question.get("options") or []
+    if not isinstance(options, list):
+        options = []
+    chosen = _option_letter(answer)
+    if not chosen:
+        # 兼容前端直接提交完整选项文本的情况
+        normalized_answer = _normalize_text(answer)
+        for option in options:
+            option_text = _normalize_text(option)
+            if option_text and (option_text == normalized_answer or (normalized_answer and normalized_answer in option_text)):
+                chosen = _option_letter(option)
+                break
+
+    correct_text = next((str(item) for item in options if _option_letter(item) == correct), "")
+    chosen_text = next((str(item) for item in options if _option_letter(item) == chosen), "")
+    is_right = bool(chosen) and chosen == correct
+    score = 100 if is_right else 0
+    explanation = str(question.get("explanation") or "").strip()
+
+    if is_right:
+        feedback = f"回答正确，选择 {correct}。"
+        suggestion = "这道题涉及的概念已经掌握，可以继续下一题。"
+        suggestions = ["保持对概念边界的判断，注意区分相近术语。"]
+    elif not chosen:
+        feedback = "没有识别到有效选项，请选择一个答案后再提交。"
+        suggestion = f"正确答案是 {correct}。"
+        suggestions = [f"正确答案是 {correct}，请对照选项说明重新判断一次。"]
+    else:
+        feedback = f"回答不准确，你选了 {chosen}，正确答案是 {correct}。"
+        suggestion = f"建议重点复习：{correct_text or correct}。"
+        suggestions = [f"正确答案是 {correct}：{correct_text or correct}", "把错误选项与正确选项的差异说清楚，比记住答案更重要。"]
+    if explanation:
+        feedback = f"{feedback}{explanation}"
+
+    return {
+        "correctnessScore": score,
+        "level": "EXCELLENT" if is_right else "NEEDS_REVIEW",
+        "feedback": feedback,
+        "hitRubricItems": [],
+        "missedRubricItems": [],
+        "keywordHits": [],
+        "keywordMisses": [],
+        "suggestion": suggestion,
+        "suggestions": suggestions,
+        "improvedAnswer": correct_text or (f"正确答案：{correct}" if correct else ""),
+        "correctOption": correct or None,
+        "chosenOption": chosen or None,
+        "standardAnswerSimilarity": 100.0 if is_right else 0.0,
+        "minLength": 1,
+        "gradedBy": "exact_match",
+    }
+
+
+_GRADING_SYSTEM_PROMPT = (
+    "你是一名中学人工智能通识课程的阅卷老师。你要根据题干、参考答案和评分点评判学生作答，"
+    "并给出能落地的改进建议。只输出合法 JSON，不要输出 markdown。"
+)
+
+
+def _build_grading_prompt(question: dict[str, Any], answer: str, rubric: list[dict[str, Any]]) -> str:
+    raw_ai = question.get("raw_ai") or {}
+    payload = {
+        "task": "grade_short_answer",
+        "question": {
+            "title": question.get("title"),
+            "stem": question.get("stem"),
+            "standardAnswer": question.get("standard_answer") or question.get("reference_answer"),
+            "explanation": question.get("explanation"),
+            "knowledgeTags": raw_ai.get("knowledgeTags") or raw_ai.get("knowledge_tags") or [],
+            "difficulty": question.get("difficulty"),
+            "teachingObjective": raw_ai.get("teachingObjective"),
+            "commonMistakes": raw_ai.get("commonMistakes") or [],
+        },
+        "rubric": rubric,
+        "studentAnswer": answer,
+        "requirements": {
+            "score": "0-100 的整数，按评分点覆盖程度给分，不要给同情分也不要过分苛刻",
+            "feedback": "1-2 句话的总体评价，先肯定答到的部分，再指出主要不足",
+            "hitPoints": "命中的评分点原文数组，没有命中返回空数组",
+            "missedPoints": "未覆盖或说得不到位的评分点原文数组",
+            "suggestions": "2-3 条具体可执行的改进建议，指出要补哪个概念、怎么补",
+            "improvedAnswer": "一份面向中学生的改进示范答案，150 字以内，不能直接复制学生原句，也不能引入题干中不存在的姓名或设定",
+            "level": "EXCELLENT(>=85) / GOOD(>=70) / PARTIAL(>=50) / NEEDS_REVIEW(<50)",
+        },
+    }
+    return json.dumps(payload, ensure_ascii=False)
+
+
+def _normalize_ai_grade(payload: Any, question: dict[str, Any], answer: str, rubric: list[dict[str, Any]]) -> Optional[dict[str, Any]]:
+    if not isinstance(payload, dict):
+        return None
+    grade = payload.get("grade") if isinstance(payload.get("grade"), dict) else payload
+
+    def _pick(*keys: str) -> Any:
+        for key in keys:
+            if key in grade and grade[key] not in (None, ""):
+                return grade[key]
+        return None
+
+    raw_score = _pick("score", "correctnessScore")
+    try:
+        score = int(round(float(raw_score)))
+    except (TypeError, ValueError):
+        return None
+    score = max(0, min(100, score))
+
+    hit_points = [str(item).strip() for item in (_pick("hitPoints", "hit_points") or []) if str(item).strip()]
+    missed_points = [str(item).strip() for item in (_pick("missedPoints", "missed_points") or []) if str(item).strip()]
+    suggestions = [str(item).strip() for item in (_pick("suggestions") or []) if str(item).strip()]
+    improved_answer = str(_pick("improvedAnswer", "improved_answer") or "").strip()
+    feedback = str(_pick("feedback", "comment") or "").strip()
+
+    hit_items: list[dict[str, Any]] = []
+    missed_items: list[dict[str, Any]] = []
+    if rubric:
+        for item in rubric:
+            point = item["point"]
+            matched = any(point == hit or point in hit or hit in point for hit in hit_points) if hit_points else False
+            view = {"point": point, "score": item["score"], "matched": matched}
+            (hit_items if matched else missed_items).append(view)
+    else:
+        hit_items = [{"point": point, "score": 0, "matched": True} for point in hit_points]
+        missed_items = [{"point": point, "score": 0, "matched": False} for point in missed_points]
+
+    if not feedback:
+        if rubric:
+            feedback = f"本次覆盖 {len(hit_items)}/{len(rubric)} 个评分点，得分 {score}。"
+        else:
+            feedback = "已完成评判。"
+    if not suggestions:
+        suggestions = [f"建议补充：{missed_items[0]['point']}。"] if missed_items else ["回答覆盖较完整，可以继续下一题。"]
+
+    return {
+        "correctnessScore": score,
+        "level": _level(score),
+        "feedback": feedback,
+        "hitRubricItems": hit_items,
+        "missedRubricItems": missed_items,
+        "keywordHits": hit_points,
+        "keywordMisses": missed_points,
+        "suggestion": suggestions[0],
+        "suggestions": suggestions[:3],
+        "improvedAnswer": improved_answer or str(question.get("standard_answer") or ""),
+        "standardAnswerSimilarity": round(_safe_similarity(answer, question.get("standard_answer") or question.get("reference_answer") or ""), 2),
+        "minLength": 10,
+        "gradedBy": "ai",
+    }
+
+
+async def _ai_grade_answer(question: dict[str, Any], answer: str) -> Optional[dict[str, Any]]:
+    raw_ai = question.get("raw_ai") or {}
+    rubric = _normalize_rubric(raw_ai.get("gradingRubric") or question.get("scoring_rubric"))
+    messages = llm_client.build_messages(_GRADING_SYSTEM_PROMPT, _build_grading_prompt(question, answer, rubric))
+    try:
+        payload = await asyncio.wait_for(
+            llm_client.chat_json(messages),
+            timeout=AI_GRADING_TIMEOUT_SECONDS,
+        )
+    except Exception:
+        return None
+    return _normalize_ai_grade(payload, question, answer, rubric)
+
+
+async def submit_generated_question_answer(
     *,
     generated_question_id: str,
     user_id: int,
@@ -247,16 +429,27 @@ def submit_generated_question_answer(
     normalized_answer = str(answer or "").strip()
     if not normalized_answer:
         raise GeneratedQuestionSubmissionError("EMPTY_ANSWER", "answer is required", status_code=400)
-    if len(normalized_answer) < 3:
-        raise GeneratedQuestionSubmissionError("ANSWER_TOO_SHORT", "answer is too short", status_code=400)
 
     question = get_generated_question(generated_question_id)
     if not question:
         raise GeneratedQuestionSubmissionError("GENERATED_QUESTION_NOT_FOUND", "generated question not found", status_code=404)
-    if str(question.get("question_type") or "").upper() != "SHORT_ANSWER":
-        raise GeneratedQuestionSubmissionError("UNSUPPORTED_QUESTION_TYPE", "only SHORT_ANSWER is supported", status_code=400)
-
-    result = _score_answer(question, normalized_answer)
+    question_type = str(question.get("question_type") or "").upper()
+    if question_type == "MCQ":
+        result = _score_mcq(question, normalized_answer)
+    elif question_type == "SHORT_ANSWER":
+        if len(normalized_answer) < 3:
+            raise GeneratedQuestionSubmissionError("ANSWER_TOO_SHORT", "answer is too short", status_code=400)
+        ai_result = await _ai_grade_answer(question, normalized_answer)
+        if ai_result:
+            result = ai_result
+        else:
+            # 大模型不可用/超时：退回规则打分，同时补上建议与示范答案
+            result = _score_answer(question, normalized_answer)
+            result["gradedBy"] = "rule_fallback"
+            result["suggestions"] = [result["suggestion"]]
+            result["improvedAnswer"] = str(question.get("standard_answer") or question.get("reference_answer") or "")
+    else:
+        raise GeneratedQuestionSubmissionError("UNSUPPORTED_QUESTION_TYPE", "unsupported question type", status_code=400)
     submitted_at = datetime.utcnow()
     training_session = get_training_session(str(question["training_session_id"])) or {}
     attempt_payload = {
@@ -295,6 +488,7 @@ def submit_generated_question_answer(
         "difficulty": question.get("difficulty"),
         "correctnessScore": result["correctnessScore"],
         "level": result["level"],
+        "gradedBy": result.get("gradedBy") or "rule",
         "knowledgeTags": raw_ai.get("knowledgeTags") or raw_ai.get("knowledge_tags") or [],
         "answerLength": len(normalized_answer),
         "request_id": attempt["attempt_id"],
@@ -314,6 +508,11 @@ def submit_generated_question_answer(
         "keywordHits": result["keywordHits"],
         "keywordMisses": result["keywordMisses"],
         "suggestion": result["suggestion"],
+        "suggestions": result.get("suggestions") or [result["suggestion"]],
+        "improvedAnswer": result.get("improvedAnswer") or "",
+        "gradedBy": result.get("gradedBy") or "rule",
+        "correctOption": result.get("correctOption") or None,
+        "chosenOption": result.get("chosenOption") or None,
         "submittedAt": attempt["submitted_at"],
         "learningEventId": learning_event.get("event_id"),
     }

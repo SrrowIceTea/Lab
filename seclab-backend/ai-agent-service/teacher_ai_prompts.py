@@ -2,7 +2,7 @@ from __future__ import annotations
 
 
 def build_student_ai_analysis_prompt(student_profile_json: str) -> str:
-    return f"""你是网络安全实验教学平台的教师端教学分析助手。
+    return f"""你是人工智能通识教学平台（立心 LMS）的教师端教学分析助手。
 
 请根据给定的学生个人画像数据，生成面向教师的个人教学干预建议。
 
@@ -36,7 +36,7 @@ def build_student_ai_analysis_prompt(student_profile_json: str) -> str:
 
 
 def build_class_ai_analysis_prompt(class_profile_json: str) -> str:
-    return f"""你是网络安全实验教学平台的教师端班级教学分析助手。
+    return f"""你是人工智能通识教学平台（立心 LMS）的教师端班级教学分析助手。
 
 请根据给定的班级聚合画像数据，生成面向教师的班级教学安排建议。
 
@@ -72,7 +72,7 @@ def build_class_ai_analysis_prompt(class_profile_json: str) -> str:
 
 
 def build_teaching_class_analysis_prompt(evidence_json: str) -> str:
-    return f"""你是网络安全实验教学平台的教师端教学分析助手。
+    return f"""你是人工智能通识教学平台（立心 LMS）的教师端教学分析助手。
 
 请只根据输入中的当前教学班证据，总结最值得教师在课堂中处理的共性问题。
 

@@ -27,11 +27,15 @@ from training_repository import (
 )
 
 
-QUESTION_SET_DEFAULT_COUNT = 7
-QUESTION_SET_MIN_COUNT = 4
+QUESTION_SET_DEFAULT_COUNT = 4
+QUESTION_SET_MIN_COUNT = 2
 QUESTION_SET_MAX_COUNT = 8
 QUESTION_SET_RETRY_LIMIT = 2
 QUESTION_SET_TIMEOUT_SECONDS = 12.0
+
+# MIXED 组卷策略：默认 3 道单选 + 最后 1 道简答，兼顾即时反馈与表达训练
+ALLOWED_SET_QUESTION_TYPES = {"SHORT_ANSWER", "MCQ", "MIXED"}
+MIXED_SUBJECTIVE_TAIL = 1
 
 QUESTION_ANGLES = [
     "基础概念理解",
@@ -80,16 +84,29 @@ def _normalize_question_set_request(data: dict[str, Any]) -> dict[str, Any]:
             status_code=400,
             details={"count": data.get("count")},
         )
-    if str(data.get("question_type") or data.get("questionType") or "").strip().upper() != "SHORT_ANSWER":
+    raw_type = str(data.get("question_type") or data.get("questionType") or "").strip().upper()
+    if raw_type not in ALLOWED_SET_QUESTION_TYPES:
         raise TrainingSessionServiceError(
             "UNSUPPORTED_QUESTION_TYPE",
-            "question set currently supports SHORT_ANSWER only",
+            "question set supports SHORT_ANSWER, MCQ or MIXED",
             status_code=400,
             details={"questionType": data.get("question_type") or data.get("questionType")},
         )
-    normalized = _normalize_request({**data, "count": 1, "question_type": "SHORT_ANSWER"})
+    # 组卷时先按“单题”归一化，真正发给模型的题型由 _slot_question_type 逐题决定
+    base_type = "SHORT_ANSWER" if raw_type == "MIXED" else raw_type
+    normalized = _normalize_request({**data, "count": 1, "question_type": base_type})
+    normalized["question_type"] = raw_type
     normalized["count"] = count
     return normalized
+
+
+def _slot_question_type(req: dict[str, Any], index: int) -> str:
+    """MIXED 模式下前若干题为客观题，末尾保留少量主观题。"""
+    request_type = str(req.get("question_type") or "").upper()
+    if request_type != "MIXED":
+        return request_type
+    subjective_start = max(1, req["count"] - MIXED_SUBJECTIVE_TAIL + 1)
+    return "SHORT_ANSWER" if index >= subjective_start else "MCQ"
 
 
 def _build_set_context(
@@ -109,6 +126,7 @@ def _build_set_context(
         "moduleId": req["module_id"],
         "courseId": req["course_id"],
         "knowledgeTags": req["knowledge_tags"],
+        "questionType": req["question_type"],
         "source": req["source"],
         "generationMode": "question_set_batch",
     }
@@ -177,6 +195,8 @@ def _question_response(row: dict[str, Any]) -> dict[str, Any]:
         "questionType": row["question_type"],
         "difficulty": _to_int(row.get("difficulty")),
         "knowledgeTags": raw_ai.get("knowledgeTags") or raw_ai.get("knowledge_tags") or [],
+        # 客观题需要把选项带给前端；标准答案不下发，避免前端泄题
+        "options": row.get("options"),
     }
 
 
@@ -195,15 +215,17 @@ async def _generate_question_rows(
 ) -> tuple[list[dict[str, Any]], str]:
     async def generate_slot(index: int) -> tuple[int, Optional[dict[str, Any]], str]:
         angle = QUESTION_ANGLES[index - 1] if index <= len(QUESTION_ANGLES) else f"差异化训练 {index}"
+        slot_type = _slot_question_type(req, index)
         item_req = {
             **req,
+            "question_type": slot_type,
             "count": 1,
             "question_index": index,
             "question_set_count": req["count"],
             "question_angle": angle,
             "previous_question_stems": [],
             "avoid_duplicate_instruction": (
-                f"本题是训练组第 {index}/{req['count']} 题，请只围绕“{angle}”出题，"
+                f"本题是训练组第 {index}/{req['count']} 题（题型 {slot_type}），请只围绕“{angle}”出题，"
                 "题目场景、题干结构、答案结构和评分点必须与其他角度明显不同。"
             ),
         }
@@ -225,7 +247,7 @@ async def _generate_question_rows(
                     llm_result.get("difyMetadata") or {},
                 )
                 question_context = _build_set_context(
-                    req,
+                    item_req,
                     training_session_id=training_session_id,
                     question_index=index,
                     question_angle=angle,

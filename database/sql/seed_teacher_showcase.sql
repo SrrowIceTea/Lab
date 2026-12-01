@@ -1,5 +1,6 @@
--- 教师端展示数据：网络安全232班（教学班 ID 1）
+-- 教师端展示数据：人工智能通识教学班（教学班 ID 1）
 -- 目标：32 名学生、40 道生成题、17 条错答、一份可直接展示的班级分析。
+-- 题目主题对齐「立心之约·中学生人工智能微课」十讲，知识点 id 1001-1014。
 -- 只维护 showcase-20260715-* 前缀数据，可重复执行，不删除其他历史数据。
 
 START TRANSACTION;
@@ -123,8 +124,8 @@ DROP TEMPORARY TABLE IF EXISTS `showcase_question_templates`;
 CREATE TEMPORARY TABLE `showcase_question_templates` (
   `seq` INT PRIMARY KEY,
   `knowledge_point_id` BIGINT NOT NULL,
-  `module_id` BIGINT NOT NULL,
-  `task_id` BIGINT NOT NULL,
+  `module_id` BIGINT NULL,
+  `task_id` BIGINT NULL,
   `difficulty` VARCHAR(32) NOT NULL,
   `title` VARCHAR(255) NOT NULL,
   `stem` TEXT NOT NULL,
@@ -133,14 +134,14 @@ CREATE TEMPORARY TABLE `showcase_question_templates` (
 );
 
 INSERT INTO `showcase_question_templates` VALUES
-  (1, 101, 1, 1, 'medium', 'UNION 查询列数判断', '在不知道原查询列数时，如何使用 ORDER BY 确定 UNION SELECT 的列数？', '从 ORDER BY 1 开始递增，首次报错的序号减一即为原查询列数。', 'ORDER BY 引用的列序号超过结果列数时数据库会报错，可据此确定边界。'),
-  (2, 102, 1, 2, 'hard', '时间盲注基准验证', '使用 IF(condition,SLEEP(3),0) 判断条件前，为什么要先测量正常请求的响应时间？', '先取得多次正常请求的响应时间基线，再比较条件成立和不成立时的延迟差异。', '建立基准并重复测量可以降低网络波动造成的误判。'),
-  (3, 201, 2, 1, 'medium', 'HTML 属性上下文编码', '用户输入进入 HTML 属性值时，为什么只过滤 script 标签仍不能阻止 XSS？', '攻击者可用引号结束属性值并注入事件属性，应按属性上下文编码并限制危险协议。', '不同输出位置需要不同编码策略，属性边界字符同样关键。'),
-  (4, 301, 2, 2, 'medium', 'CSRF Token 会话绑定', 'CSRF Token 为什么需要与用户会话绑定并由服务端校验？', '绑定会话可确认令牌属于当前用户，服务端必须比较请求令牌与会话中的预期值。', '只在页面放置随机值但不做服务端校验不能形成防护。'),
-  (5, 401, 3, 1, 'medium', '无空格命令执行排查', '当输入中的空格被过滤时，如何从防御角度验证命令是否仍可被拼接执行？', '检查 IFS、变量展开和重定向等替代空格方式，并在服务端使用参数化调用和白名单。', '黑名单过滤容易遗漏等价表达，防御应避免把用户输入交给 shell 解析。'),
-  (6, 402, 3, 2, 'hard', '命令黑名单绕过原因', '为什么仅屏蔽分号和常见命令名称不足以防止命令注入？', 'shell 还支持管道、换行、变量展开和编码拼接，应改用无 shell 的安全 API。', '枚举危险字符无法覆盖全部语法，根本措施是隔离数据与命令结构。'),
-  (7, 501, 4, 1, 'medium', '上传文件类型校验', '仅检查 Content-Type 为什么不足以阻止恶意文件上传？请给出两项后端措施。', 'Content-Type 可伪造；后端应校验内容特征、重命名文件、隔离存储并禁止执行权限。', '客户端提供的元数据不可信，需要内容校验与安全存储共同控制。'),
-  (8, 601, 5, 1, 'medium', '目录遍历路径归一化', '校验用户路径前为什么要先进行 URL 解码和路径归一化？', '编码和重复分隔符可能掩盖 ../，应先解码归一化，再确认最终路径位于允许目录。', '在原始字符串上做黑名单检查会漏掉等价路径表达。');
+  (1, 1001, NULL, NULL, 'easy', '通用智能体的能力构成', '通用智能体通常需要哪几类能力协同工作？请分别说明它们的作用。', '需要感知、认知、决策、行为四类能力：感知获取信息，认知理解判断，决策选择方案，行为执行动作，四者协同才能完成完整任务。', '四类能力缺一不可，单靠其中一种无法应对真实环境的复杂需求。'),
+  (2, 1002, NULL, NULL, 'easy', '人工智能的现状与战略', '为什么通用人工智能研究强调“为机器立心”，而不只是提升算力？', '通用智能体不仅要感知世界，还需要理解、判断与价值取向等认知层面的能力，这样才能做出符合人类价值的选择。', '只堆算力解决的是计算问题，而通用智能要求机器具备认知与价值层面的能力。'),
+  (3, 1003, NULL, NULL, 'easy', '视觉快系统任务辨析', '图像分类和目标检测属于哪一类视觉任务？为什么？', '属于快系统任务，依靠经验快速判断，不需要显式的复杂推理过程。', '视觉任务分快慢两类：快系统接近直觉判断，慢系统需要逐步推理。'),
+  (4, 1004, NULL, NULL, 'medium', '视觉慢系统的推理特点', '三维重建和视觉推理为什么被归为视觉慢系统任务？', '因为它们需要从二维信息恢复结构、逐步推断场景关系，计算过程更复杂，无法靠一次直觉判断完成。', '慢系统强调推理链条，与快系统的经验式判断形成对比。'),
+  (5, 1005, NULL, NULL, 'medium', '语义歧义的消解', '机器理解自然语言时，为什么必须结合上下文才能消解歧义？', '同一个词或句子在不同语境下含义不同，只有结合上下文与常识才能判断具体所指。', '歧义是自然语言处理的核心难点，语境是消歧的关键依据。'),
+  (6, 1006, NULL, NULL, 'medium', '大语言模型的能力边界', '大语言模型能流畅对话，为什么仍可能出现事实性错误？', '模型依据训练语料中的统计规律生成文本，并不真正校验事实，遇到知识盲区就可能编造内容。', '流畅表达不等于事实正确，使用时需要核对来源。'),
+  (7, 1008, NULL, NULL, 'medium', '回归与分类的区别', '回归任务和分类任务的区别是什么？请各举一个例子。', '回归预测连续数值，如根据身高体重预测具体数值；分类预测离散类别，如判断图片是猫还是狗。', '区别在于输出空间的连续性，而不是输入数据的形态。'),
+  (8, 1009, NULL, NULL, 'hard', '相关性不等于因果', '为什么“两个变量同时变化”不能直接说明存在因果关系？请举例说明。', '同时变化只说明相关，可能存在共同原因或巧合；例如公鸡打鸣与太阳升起相关，但打鸣并不引起日出。', '因果需要排除共同原因、验证干预效果，不能只看相关性。');
 
 INSERT INTO `seclab_profile`.`training_session` (
   `training_session_id`, `user_id`, `class_id`, `course_id`, `source_type`,
@@ -151,7 +152,7 @@ SELECT
   s.`user_id`, @teaching_class_id,
   CASE WHEN MOD(s.`seq`, 2) = 0 THEN 2 ELSE 1 END,
   'personalized_training',
-  JSON_OBJECT('weakKnowledgePoints', JSON_ARRAY(101 + MOD(s.`seq`, 8))),
+  JSON_OBJECT('weakKnowledgePoints', JSON_ARRAY(1001 + MOD(s.`seq` - 1, 14))),
   JSON_OBJECT('source', 'student_profile', 'teachingClassId', @teaching_class_id),
   NOW(6) - INTERVAL (33 - s.`seq`) HOUR
 FROM `showcase_students` s;
@@ -222,7 +223,7 @@ SELECT
   s.`user_id`, @teaching_class_id, CASE WHEN MOD(s.`seq`, 2) = 0 THEN 2 ELSE 1 END,
   MOD(s.`seq` - 1, 5) + 1, 1, 'LAB_COMPLETE',
   NOW(6) - INTERVAL (34 - s.`seq`) HOUR,
-  JSON_OBJECT('summary', '完成本周安全实验并提交实验结果'), 'student-web'
+  JSON_OBJECT('summary', '完成本周人工智能微课学习并提交练习结果'), 'student-web'
 FROM `showcase_students` s;
 
 INSERT INTO `seclab_profile`.`learning_event` (
@@ -235,7 +236,7 @@ SELECT
   MOD(s.`seq` - 1, 5) + 1, 1,
   CASE WHEN MOD(s.`seq`, 3) = 0 THEN 'HINT_REQUEST' ELSE 'AI_INTERACTION' END,
   NOW(6) - INTERVAL (32 - s.`seq`) HOUR,
-  JSON_OBJECT('summary', '根据实验错误请求针对性练习并完成复盘'), 'student-web'
+  JSON_OBJECT('summary', '根据练习错误请求针对性讲解并完成复盘'), 'student-web'
 FROM `showcase_students` s;
 
 INSERT INTO `seclab_profile`.`teacher_class_analysis` (
@@ -245,21 +246,21 @@ INSERT INTO `seclab_profile`.`teacher_class_analysis` (
 ) VALUES (
   @teaching_class_id, @teacher_id, 'READY', NOW(6),
   JSON_OBJECT(
-    'overallComment', '本班对常见 Web 漏洞原理已有基本认识，但在判断输入进入的具体上下文、根据报错调整验证步骤方面仍有明显共性问题。建议下一次课先用两道学生生成题作对比讲解，再安排短时排错练习。',
+    'overallComment', '本班对人工智能通识的基本概念已有初步认识，但在区分视觉任务的快慢系统、以及区分相关性与因果性这两个容易混淆的点上仍有明显共性问题。建议下一次课先用两道学生生成题作对比讲解，再安排一个短时的概念辨析练习。',
     'commonProblems', JSON_ARRAY(
       JSON_OBJECT(
-        'title', 'XSS 输出上下文判断不稳定',
+        'title', '视觉任务快慢系统容易混淆',
         'studentCount', 11,
-        'evidence', '11 名学生生成了相关题目，近期作答中有 9 次错误，主要混淆 HTML 文本、属性与脚本上下文。',
-        'teacherAction', '课堂上并列展示文本、属性和脚本三种输出位置，让学生先标注上下文再选择编码方式。',
+        'evidence', '11 名学生生成了相关题目，近期作答中有 9 次错误，主要把三维重建、视觉推理这类慢系统任务当成快系统任务。',
+        'teacherAction', '课堂上并列展示图像分类与三维重建两个例子，让学生先判断属于快系统还是慢系统，再说明判断依据。',
         'questionIds', JSON_ARRAY('showcase-20260715-q-03', 'showcase-20260715-q-11')
       ),
       JSON_OBJECT(
-        'title', '盲注验证步骤缺少基准对照',
+        'title', '相关性与因果性辨析不到位',
         'studentCount', 8,
-        'evidence', '8 名学生的生成题集中在条件构造，常见问题是直接加入延时语句，没有先确认真假分支差异。',
-        'teacherAction', '先演示恒真、恒假两个基准请求，再让学生补全延时条件和判断依据。',
-        'questionIds', JSON_ARRAY('showcase-20260715-q-02', 'showcase-20260715-q-10')
+        'evidence', '8 名学生的生成题集中在相关与因果的区别，常见问题是把“两个变量同时变化”直接当作因果关系。',
+        'teacherAction', '先给出公鸡打鸣与日出的经典例子，再让学生补充一个生活中“相关但非因果”的实例并说明理由。',
+        'questionIds', JSON_ARRAY('showcase-20260715-q-08', 'showcase-20260715-q-16')
       )
     )
   ),

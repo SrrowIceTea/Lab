@@ -111,6 +111,11 @@ type RecommendationPracticeQuestion = TrainingQuestionSetItem & {
   score: number | null
   level: string
   briefFeedback: string
+  suggestions: string[]
+  improvedAnswer: string
+  gradedBy: string
+  correctOption: string
+  chosenOption: string
   expanded: boolean
 }
 
@@ -155,7 +160,7 @@ const STORAGE_USER_KEYS = ['userInfo', 'currentUser', 'user', 'loginUser', 'logi
 const EMPTY_PROFILE_MESSAGE = '暂无画像数据，完成课堂实践、使用 AI 助手后将生成画像。'
 const PROFILE_LOAD_ERROR_MESSAGE = '画像数据加载失败，请稍后重试。'
 const EMPTY_RECOMMENDATIONS_MESSAGE = '暂无推荐任务'
-const RECOMMENDATION_PRACTICE_COUNT = 7
+const RECOMMENDATION_PRACTICE_COUNT = 4
 // 与后端画像维度保持一致（ai-agent-service: DIMENSION_VIEW / capability_growth_service: DIMENSIONS）
 const EMPTY_SKILLS = [
   { name: '知识掌握', score: 0, color: 'text-primary' },
@@ -879,6 +884,37 @@ function updateRecommendationStudentAnswer(item: ProfileRecommendationCard, valu
   })
 }
 
+function recommendationOptionLetter(option: string) {
+  return String(option || '').trim().slice(0, 1).toUpperCase()
+}
+
+function selectRecommendationOption(item: ProfileRecommendationCard, option: string) {
+  const state = getRecommendationQuestionState(item)
+  const question = currentRecommendationQuestion(state)
+  if (!state || !question || question.submitted) return
+  updateRecommendationQuestionState(item, {
+    answers: {
+      ...state.answers,
+      [question.generatedQuestionId]: recommendationOptionLetter(option)
+    },
+    submitError: ''
+  })
+}
+
+function recommendationOptionClass(item: ProfileRecommendationCard, option: string) {
+  const state = getRecommendationQuestionState(item)
+  const question = currentRecommendationQuestion(state)
+  if (!question) return 'btn-outline'
+  const letter = recommendationOptionLetter(option)
+  const selected = state?.answers[question.generatedQuestionId] === letter
+  if (question.submitted) {
+    if (question.correctOption === letter) return 'btn-success'
+    if (selected) return 'btn-error'
+    return 'btn-ghost border-base-300'
+  }
+  return selected ? 'btn-primary' : 'btn-outline'
+}
+
 function goToNextRecommendationQuestion(item: ProfileRecommendationCard) {
   const state = getRecommendationQuestionState(item)
   if (!state) return
@@ -994,7 +1030,7 @@ async function generateQuestionForRecommendation(item: ProfileRecommendationCard
       courseId: item.courseId,
       knowledgeTags: item.knowledgeTags,
       difficulty: item.difficulty || 2,
-      questionType: 'SHORT_ANSWER',
+      questionType: 'MIXED',
       count: RECOMMENDATION_PRACTICE_COUNT,
       source: 'student_profile_snapshot'
     })
@@ -1009,6 +1045,11 @@ async function generateQuestionForRecommendation(item: ProfileRecommendationCard
         score: null,
         level: '',
         briefFeedback: '',
+        suggestions: [],
+        improvedAnswer: '',
+        gradedBy: '',
+        correctOption: '',
+        chosenOption: '',
         expanded: false
       })),
       currentIndex: 0,
@@ -1089,7 +1130,9 @@ async function submitRecommendationAnswer(item: ProfileRecommendationCard) {
   }
   const answer = (state.answers[question.generatedQuestionId] || '').trim()
   if (!answer) {
-    updateRecommendationQuestionState(item, { submitError: '请输入你的答案。' })
+    updateRecommendationQuestionState(item, {
+      submitError: question.questionType === 'MCQ' ? '请选择一个选项。' : '请输入你的答案。'
+    })
     return
   }
 
@@ -1122,7 +1165,12 @@ async function submitRecommendationAnswer(item: ProfileRecommendationCard) {
               submitted: true,
               score: response.correctnessScore,
               level: response.level,
-              briefFeedback: response.feedback
+              briefFeedback: response.feedback,
+              suggestions: response.suggestions || (response.suggestion ? [response.suggestion] : []),
+              improvedAnswer: response.improvedAnswer || '',
+              gradedBy: response.gradedBy || '',
+              correctOption: response.correctOption || '',
+              chosenOption: response.chosenOption || ''
             }
           : itemQuestion
       ),
@@ -2249,7 +2297,23 @@ onBeforeUnmount(() => {
                       </span>
                     </div>
 
-                    <label class="form-control">
+                    <div v-if="currentRecommendationQuestion(getRecommendationQuestionState(recommendation))?.questionType === 'MCQ'" class="space-y-2">
+                      <div class="label">
+                        <span class="label-text font-semibold">选择你的答案</span>
+                      </div>
+                      <button
+                        v-for="option in currentRecommendationQuestion(getRecommendationQuestionState(recommendation))?.options || []"
+                        :key="`${recommendation.id}-opt-${option}`"
+                        class="btn btn-sm w-full justify-start text-left normal-case"
+                        :class="recommendationOptionClass(recommendation, option)"
+                        :disabled="Boolean(currentRecommendationQuestion(getRecommendationQuestionState(recommendation))?.submitted || currentRecommendationQuestion(getRecommendationQuestionState(recommendation))?.submitting)"
+                        @click="selectRecommendationOption(recommendation, option)"
+                      >
+                        {{ option }}
+                      </button>
+                    </div>
+
+                    <label v-else class="form-control">
                       <div class="label">
                         <span class="label-text font-semibold">输入你的答案</span>
                       </div>
@@ -2268,7 +2332,7 @@ onBeforeUnmount(() => {
 
                     <div
                       v-if="currentRecommendationQuestion(getRecommendationQuestionState(recommendation))?.submitted"
-                      class="rounded-box border border-success/20 bg-success/5 p-4 space-y-2"
+                      class="rounded-box border border-success/20 bg-success/5 p-4 space-y-3"
                     >
                       <div class="flex flex-wrap items-center gap-2">
                         <span class="font-semibold">本题已提交</span>
@@ -2278,9 +2342,37 @@ onBeforeUnmount(() => {
                         <span class="badge" :class="feedbackLevelClass(currentRecommendationQuestion(getRecommendationQuestionState(recommendation))?.level)">
                           {{ feedbackLevelLabel(currentRecommendationQuestion(getRecommendationQuestionState(recommendation))?.level) }}
                         </span>
+                        <span
+                          v-if="currentRecommendationQuestion(getRecommendationQuestionState(recommendation))?.gradedBy === 'ai'"
+                          class="badge badge-secondary badge-outline"
+                        >
+                          AI 评判
+                        </span>
+                        <span
+                          v-if="currentRecommendationQuestion(getRecommendationQuestionState(recommendation))?.correctOption"
+                          class="badge badge-ghost"
+                        >
+                          正确答案 {{ currentRecommendationQuestion(getRecommendationQuestionState(recommendation))?.correctOption }}
+                        </span>
                       </div>
                       <div class="text-sm text-base-content/80 whitespace-pre-wrap">
                         {{ currentRecommendationQuestion(getRecommendationQuestionState(recommendation))?.briefFeedback }}
+                      </div>
+
+                      <div v-if="(currentRecommendationQuestion(getRecommendationQuestionState(recommendation))?.suggestions || []).length" class="text-sm">
+                        <div class="font-semibold text-base-content/90 mb-1">改进建议</div>
+                        <ul class="list-disc pl-5 space-y-1 text-base-content/80">
+                          <li v-for="(tip, tipIndex) in currentRecommendationQuestion(getRecommendationQuestionState(recommendation))?.suggestions || []" :key="`${recommendation.id}-tip-${tipIndex}`">
+                            {{ tip }}
+                          </li>
+                        </ul>
+                      </div>
+
+                      <div v-if="currentRecommendationQuestion(getRecommendationQuestionState(recommendation))?.improvedAnswer" class="text-sm">
+                        <div class="font-semibold text-base-content/90 mb-1">参考改进答案</div>
+                        <p class="text-base-content/80 leading-relaxed whitespace-pre-wrap">
+                          {{ currentRecommendationQuestion(getRecommendationQuestionState(recommendation))?.improvedAnswer }}
+                        </p>
                       </div>
                     </div>
 

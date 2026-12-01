@@ -118,10 +118,11 @@ ALLOWED_RAG_MODES = {"local", "hybrid", "api"}
 
 # 出题用的系统提示词，同时用于 llm_client 的 messages 构造与 build_generation_prompt 的 system 字段。
 _QUESTION_SYSTEM_PROMPT = (
-    "你是一名网络安全教学出题助手。请基于提供的知识单元生成一题训练题。"
+    "你是一名人工智能教学出题助手，面向中学生人工智能通识课程。请基于提供的知识单元生成一题训练题。"
     "题目必须严格依据输入知识，不得编造超出知识范围的背景设定。"
+    "题型按 task.questionType 决定：MCQ 为四选一客观题，SHORT_ANSWER 为简答题。"
     "输出必须是合法 JSON，不要输出 markdown。"
-    "题目用于授权教学实验平台，不得包含真实攻击目标、真实恶意载荷、绕过现实系统的操作指令。"
+    "题目应围绕概念理解、原理分析、应用场景判断或实验设计展开，语言贴近中学生的认知水平。"
 )
 
 
@@ -490,6 +491,13 @@ def build_generation_prompt(
                 "qualityFlags",
             ],
             "optionalForMCQ": ["options", "correctOption"],
+            "mcqRules": [
+                "当 questionType 为 MCQ 时：options 必须是恰好 4 个字符串，依次以 'A. '、'B. '、'C. '、'D. ' 开头。",
+                "correctOption 必须是 A/B/C/D 之一，且与 standardAnswer 一致（standardAnswer 只填正确选项的字母）。",
+                "干扰项要贴近常见误解、彼此不重复，且不能出现“以上都对/以上都不对”这类偷懒选项。",
+                "题干只能提出问题，不能暗示正确答案。",
+                "gradingRubric 仍需给出：按“选出正确选项”“能说明选择依据”等维度拆分。",
+            ],
             "sourceKnowledgeUnitIdsMustComeFrom": [unit["knowledgeUnitId"] for unit in knowledge_units],
             "sourceExampleQuestionIdsMustComeFrom": example_question_ids,
             "exampleQuestionRules": [
@@ -507,12 +515,12 @@ def build_generation_prompt(
                 "teachingObjective must state the learning goal based only on the retrieved knowledge units.",
                 "expectedSkill must name the target capability for the requested dimension.",
                 "difficultyReason must explain why the requested difficulty fits the knowledge units.",
-                "commonMistakes must be an array of likely misconceptions, not exploit instructions.",
+                "commonMistakes must be an array of likely misconceptions, not restatements of the answer.",
                 "gradingRubric must contain at least two items. Each item is {point, score}; scores should sum to 100.",
                 "qualityScore must be an integer from 0 to 100.",
                 "qualitySummary must explain whether the question is grounded, clear, and assessable.",
                 "qualityFlags must be an array. Use [] when no quality concern is found.",
-                "Do not include real attack targets, real malicious payloads, or instructions for bypassing real systems.",
+                "题干与解析要贴近中学生的人工智能通识认知水平，用语准确、不编造事实或数据。",
             ],
             "questionSetRules": [
                 "If questionIndex and questionAngle are provided, generate this single question for that angle.",
@@ -580,23 +588,23 @@ def _fake_generate_question(req: dict[str, Any], knowledge_units: list[dict[str,
     if req["question_type"] == "MCQ":
         return {
             "title": f"{title} 选择题",
-            "stem": f"围绕“{title}”相关知识，下面哪一项最符合受控教学实验中的安全分析思路？",
+            "stem": f"围绕“{title}”的相关内容，下面哪一项最符合人工智能课程中的理解与应用思路？",
             "questionType": "MCQ",
             "difficulty": req["difficulty"],
             "dimension": req["dimension"],
             "knowledgeTags": hints,
             "standardAnswer": "B",
-            "explanation": "先识别实验场景中的输入限制、上下文和防护点，再选择对应的分析或验证方法。",
+            "explanation": "先明确题目涉及的人工智能概念及其前提条件，再判断哪种解释或做法成立。",
             "sourceKnowledgeUnitIds": source_ids,
             "validationHints": {
-                "keywords": hints[:2] or ["安全分析"],
+                "keywords": hints[:2] or ["概念理解"],
                 "minLength": 1,
             },
             "options": [
-                f"A. 直接复用与 {title} 无关的历史答案",
-                "B. 先识别受控实验上下文，再选择对应的分析与验证步骤",
-                "C. 跳过分析，直接对现实网站执行验证",
-                "D. 输出真实攻击目标和恶意载荷",
+                f"A. 直接套用与“{title}”无关的结论",
+                "B. 先说明概念含义与适用条件，再给出对应的分析或验证步骤",
+                "C. 忽略前提条件，直接给出最终结论",
+                "D. 用与主题无关的例子替代分析",
             ],
             "correctOption": "B",
         }
@@ -607,16 +615,16 @@ def _fake_generate_question(req: dict[str, Any], knowledge_units: list[dict[str,
 
     return {
         "title": f"{title} {angle}",
-        "stem": f"请结合“{title}”，从“{angle}”角度说明你会如何在受控教学实验中识别关键风险点，并给出一条安全、可解释的验证思路。{stem_suffix}",
+        "stem": f"请结合“{title}”，从“{angle}”的角度说明该知识点的含义与适用场景，并给出一个能验证你理解的例子或推理过程。{stem_suffix}",
         "questionType": req["question_type"],
         "difficulty": req["difficulty"],
         "dimension": req["dimension"],
         "knowledgeTags": hints,
-        "standardAnswer": "应先说明风险点、受控实验边界、验证步骤以及为何该思路适合当前模块。",
-        "explanation": "本题用于检验学生是否能基于当前推荐资源给出受控、可解释的训练性回答，而不是输出现实攻击指令。",
+        "standardAnswer": "应先说明核心概念与前提条件，再给出适用场景，并用一个具体例子或推理过程验证理解。",
+        "explanation": "本题用于检验学生能否用人工智能课程中的概念解释现象、分析场景，而不是简单复述结论。",
         "sourceKnowledgeUnitIds": source_ids,
         "validationHints": {
-            "keywords": hints[:2] or ["风险点", "验证步骤"],
+            "keywords": hints[:2] or ["概念", "适用场景"],
             "minLength": 10,
         },
     }
@@ -649,15 +657,15 @@ def _default_quality_fields(question: dict[str, Any], req: dict[str, Any], knowl
     rubric = [
         {"point": "回答准确覆盖题目要求的核心概念", "score": 40},
         {"point": "结合检索到的知识单元说明分析依据", "score": 35},
-        {"point": "表达清晰，并保持在受控教学实验边界内", "score": 25},
+        {"point": "表达清晰，并说明结论的适用条件", "score": 25},
     ]
     return {
-        "teachingObjective": f"检验学生能否围绕{focus}完成受控教学场景下的安全分析。",
+        "teachingObjective": f"检验学生能否围绕{focus}说明概念含义、分析应用场景并给出可解释的推理过程。",
         "expectedSkill": f"{req['dimension']} 相关的概念理解、证据提取与解释能力。",
         "difficultyReason": f"题目难度为 {req['difficulty']}，依据 {source_count or len(knowledge_units)} 个检索知识单元设置。",
         "commonMistakes": [
             "只给出结论，缺少来自知识单元的依据。",
-            "忽略受控教学实验边界，写成现实攻击操作。",
+            "忽略概念的前提条件与适用场景，直接套用。",
         ],
         "gradingRubric": rubric,
         "qualityScore": 80,

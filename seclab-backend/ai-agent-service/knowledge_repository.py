@@ -90,6 +90,16 @@ def build_knowledge_tags(title: str = "", content: str = "", explicit_tags: Opti
         (["中间件", "tomcat", "weblogic", "jboss"], ["中间件漏洞", "系统安全"]),
         (["代码审计"], ["代码审计", "漏洞挖掘"]),
         (["ctf"], ["CTF综合实战"]),
+        # 人工智能微课十讲：把课程术语映射到统一的知识标签，供推荐与出题检索使用
+        (["人工智能", "通用人工智能", "智能体"], ["人工智能", "AI通识"]),
+        (["机器学习", "统计学习", "训练", "回归", "聚类", "因果"], ["机器学习", "人工智能"]),
+        (["计算机视觉", "图像分类", "目标检测", "三维重建", "视觉"], ["计算机视觉", "人工智能"]),
+        (["自然语言", "语义", "大语言模型", "对话系统", "机器翻译"], ["自然语言处理", "人工智能"]),
+        (["认知推理", "认知科学", "常识推理"], ["认知推理", "人工智能"]),
+        (["机器人", "路径规划", "定位与导航"], ["智能机器人", "人工智能"]),
+        (["多智能体", "博弈", "纳什均衡"], ["多智能体", "人工智能"]),
+        (["仿真", "模拟", "数字人"], ["仿真模拟", "人工智能"]),
+        (["音乐"], ["人工智能音乐", "人工智能"]),
     ]
     for keywords, mapped_tags in rules:
         if any(keyword in haystack for keyword in keywords):
@@ -105,11 +115,26 @@ def build_dimension_tags(
 ) -> list[str]:
     haystack = _text_blob(title, content, task_point, *(knowledge_tags or []))
     tags = ["knowledge_mastery"]
-    if any(keyword in haystack for keyword in ["防御", "修复", "排查", "实战", "分析", "复盘"]):
+    if any(keyword in haystack for keyword in ["防御", "修复", "排查", "实战", "分析", "复盘", "调试", "报错", "失败原因"]):
         tags.append("troubleshooting")
     if any(keyword in haystack for keyword in ["基础", "入门", "实践", "实操", "实验"]):
         tags.append("autonomy")
-    if any(keyword in haystack for keyword in ["代码审计", "漏洞分析", "错误分析", "防御方案", "分析"]):
+    if any(
+        keyword in haystack
+        for keyword in [
+            "代码审计",
+            "漏洞分析",
+            "错误分析",
+            "防御方案",
+            "分析",
+            "提示词",
+            "大模型",
+            "对话",
+            "多轮",
+            "ai 协作",
+            "方案对比",
+        ]
+    ):
         tags.append("ai_collaboration")
     if any(keyword in haystack for keyword in ["基础", "入门", "短周期", "实验"]):
         tags.append("engagement")

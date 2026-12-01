@@ -1,178 +1,140 @@
 [
   {
-    "exampleQuestionId": "frontend-sqli-mcq-defense-001",
-    "title": "SQL注入防御措施识别",
-    "stem": "为了有效防止 SQL 注入，开发者应优先采用哪一类措施？",
-    "questionType": "MCQ",
-    "difficulty": 3,
-    "knowledgeTags": ["SQL注入", "Web安全", "参数化查询"],
+    "exampleQuestionId": "ai-sa-agent-capability-001",
+    "title": "通用智能体的能力协同",
+    "stem": "课程中提到通用智能体需要多种能力协同工作。请说明这些能力分别承担什么作用，并解释为什么只具备其中一种能力不能称为通用智能体。",
+    "questionType": "SHORT_ANSWER",
+    "difficulty": 1,
+    "knowledgeTags": ["人工智能通识", "通用人工智能", "人工智能"],
     "dimensionTags": ["knowledge_mastery"],
-    "standardAnswer": "使用参数化查询或预编译语句。",
-    "explanation": "参数化查询将 SQL 结构与用户输入分离，是 SQL 注入防御中的核心措施。",
+    "standardAnswer": "通用智能体需要感知、认知、决策、行为四方面能力：感知负责获取环境信息，认知负责理解与判断，决策负责选择行动方案，行为负责执行。四者相互衔接才能完成完整任务，只具备其中一种能力无法应对真实环境的复杂需求，因此不能称为通用智能体。",
+    "explanation": "本题对应第1讲对通用智能体能力构成的说明，重点考查学生能否把四个环节当作协同整体来理解，而不是罗列名词。",
     "gradingRubric": [
-      {
-        "point": "能识别参数化查询或预编译语句是优先防护措施",
-        "score": 70
-      },
-      {
-        "point": "能说明其将查询结构与输入数据分离",
-        "score": 30
-      }
+      { "point": "能分别说明感知、认知、决策、行为的作用", "score": 50 },
+      { "point": "能说明四者需要协同配合", "score": 30 },
+      { "point": "能解释单一能力不足以构成通用智能体", "score": 20 }
     ],
-    "source": "module",
-    "sourceDocument": "SecLab-FrontEnd-2/src/data/SQLInjectionExperiment.js:220",
-    "qualityLevel": "MEDIUM",
-    "reviewed": false,
-    "moduleId": 1,
+    "source": "course",
+    "sourceDocument": "第1讲 人工智能的现状趋势与战略",
+    "qualityLevel": "HIGH",
+    "reviewed": true,
+    "moduleId": null,
     "courseId": 1,
-    "updatedAt": "2026-05-18T00:00:00Z"
+    "updatedAt": "2026-11-30T00:00:00Z"
   },
   {
-    "exampleQuestionId": "frontend-sqli-mcq-union-001",
-    "title": "联合查询注入类型识别",
-    "stem": "以下哪一种 SQL 注入类型主要利用 UNION 关键字合并查询结果？",
-    "questionType": "MCQ",
-    "difficulty": 3,
-    "knowledgeTags": ["SQL注入", "联合查询", "Web安全"],
-    "dimensionTags": ["knowledge_mastery"],
-    "standardAnswer": "联合查询注入。",
-    "explanation": "UNION 可将两个查询结果集合并，因此常用于联合查询注入场景的概念识别。",
-    "gradingRubric": [
-      {
-        "point": "能选出联合查询注入",
-        "score": 70
-      },
-      {
-        "point": "能说明 UNION 与结果集合并的关系",
-        "score": 30
-      }
-    ],
-    "source": "module",
-    "sourceDocument": "SecLab-FrontEnd-2/src/data/SQLInjectionExperiment.js:229",
-    "qualityLevel": "MEDIUM",
-    "reviewed": false,
-    "moduleId": 1,
-    "courseId": 1,
-    "updatedAt": "2026-05-18T00:00:00Z"
-  },
-  {
-    "exampleQuestionId": "frontend-xss-mcq-defense-001",
-    "title": "XSS防御最佳实践识别",
-    "stem": "在防御 XSS 时，哪些做法属于更可靠的基础防护？",
-    "questionType": "MCQ",
+    "exampleQuestionId": "ai-sa-cv-fast-slow-001",
+    "title": "视觉任务的快系统与慢系统",
+    "stem": "计算机视觉任务可以分为快系统和慢系统两类。请各举一个例子，并说明两者的区别。",
+    "questionType": "SHORT_ANSWER",
     "difficulty": 2,
-    "knowledgeTags": ["XSS", "Web安全", "输出编码"],
+    "knowledgeTags": ["计算机视觉", "人工智能", "智能感知"],
     "dimensionTags": ["knowledge_mastery"],
-    "standardAnswer": "对用户输入进行验证，并在输出时按上下文编码。",
-    "explanation": "XSS 防御需要输入验证与输出编码结合，避免未可信内容直接进入页面执行上下文。",
+    "standardAnswer": "图像分类、目标检测属于快系统任务，依靠经验快速判断，不需要复杂推理；三维重建、视觉推理、意图识别属于慢系统任务，需要逐步推理和更多计算。区别在于快系统接近人的直觉判断，慢系统需要显式的推理过程。",
+    "explanation": "本题对应第2讲，考查学生对视觉任务分类及其背后认知机制的理解。",
     "gradingRubric": [
-      {
-        "point": "能识别输入验证与输出编码",
-        "score": 60
-      },
-      {
-        "point": "能说明防护目标是阻断脚本进入执行上下文",
-        "score": 40
-      }
+      { "point": "能各举出一个快系统与慢系统任务的例子", "score": 40 },
+      { "point": "能说明快系统依赖经验、响应迅速", "score": 30 },
+      { "point": "能说明慢系统需要推理、过程更复杂", "score": 30 }
     ],
-    "source": "module",
-    "sourceDocument": "SecLab-FrontEnd-2/src/data/XSSExperiment.js:107",
-    "qualityLevel": "MEDIUM",
-    "reviewed": false,
-    "moduleId": 2,
+    "source": "course",
+    "sourceDocument": "第2讲 机器眼中的大千世界：计算机视觉",
+    "qualityLevel": "HIGH",
+    "reviewed": true,
+    "moduleId": null,
     "courseId": 2,
-    "updatedAt": "2026-05-18T00:00:00Z"
+    "updatedAt": "2026-11-30T00:00:00Z"
   },
   {
-    "exampleQuestionId": "frontend-xss-mcq-csp-001",
-    "title": "CSP作用识别",
-    "stem": "内容安全策略 CSP 的主要作用是什么？",
-    "questionType": "MCQ",
+    "exampleQuestionId": "ai-sa-nlp-ambiguity-001",
+    "title": "自然语言处理中的歧义",
+    "stem": "为什么让计算机理解自然语言很困难？请结合歧义现象举一个例子说明。",
+    "questionType": "SHORT_ANSWER",
     "difficulty": 2,
-    "knowledgeTags": ["XSS", "CSP", "Web安全"],
+    "knowledgeTags": ["自然语言处理", "语义理解", "人工智能"],
     "dimensionTags": ["knowledge_mastery"],
-    "standardAnswer": "限制浏览器可加载和执行资源的来源。",
-    "explanation": "CSP 通过约束脚本、样式等资源来源，降低 XSS 等前端安全风险。",
+    "standardAnswer": "自然语言存在大量歧义，同一个词或句子在不同语境下含义不同，机器难以像人一样依据常识和上下文消解歧义。例如“苹果”既可以指水果也可以指公司，需要结合上下文才能判断具体所指。因此语义理解是自然语言处理的核心挑战。",
+    "explanation": "本题对应第3讲，考查学生对语义歧义这一核心难点的理解与举例能力。",
     "gradingRubric": [
-      {
-        "point": "能指出 CSP 限制资源来源",
-        "score": 70
-      },
-      {
-        "point": "能联系 XSS 防护场景说明其价值",
-        "score": 30
-      }
+      { "point": "能指出歧义或语境依赖是主要难点", "score": 40 },
+      { "point": "能给出一个具体的歧义例子", "score": 30 },
+      { "point": "能说明需要结合上下文或常识才能消解", "score": 30 }
     ],
-    "source": "module",
-    "sourceDocument": "SecLab-FrontEnd-2/src/data/XSSExperiment.js:116",
-    "qualityLevel": "MEDIUM",
-    "reviewed": false,
-    "moduleId": 2,
-    "courseId": 2,
-    "updatedAt": "2026-05-18T00:00:00Z"
+    "source": "course",
+    "sourceDocument": "第3讲 语言与机器的火花碰撞：自然语言处理",
+    "qualityLevel": "HIGH",
+    "reviewed": true,
+    "moduleId": null,
+    "courseId": 3,
+    "updatedAt": "2026-11-30T00:00:00Z"
   },
   {
-    "exampleQuestionId": "frontend-upload-mcq-defense-001",
-    "title": "文件上传类型校验策略",
-    "stem": "防御文件上传漏洞时，关于文件类型校验的更可靠做法是什么？",
-    "questionType": "MCQ",
-    "difficulty": 3,
-    "knowledgeTags": ["文件上传", "Web安全", "白名单"],
-    "dimensionTags": ["knowledge_mastery"],
-    "standardAnswer": "使用白名单限制允许的文件类型，并结合真实内容校验。",
-    "explanation": "仅依赖扩展名或黑名单容易被绕过，白名单和内容校验更适合作为基础防护。",
-    "gradingRubric": [
-      {
-        "point": "能识别白名单校验优先于黑名单",
-        "score": 50
-      },
-      {
-        "point": "能补充真实类型或内容校验",
-        "score": 30
-      },
-      {
-        "point": "能说明只查扩展名存在绕过风险",
-        "score": 20
-      }
-    ],
-    "source": "module",
-    "sourceDocument": "SecLab-FrontEnd-2/src/data/FileUploadExperiment.js:64",
-    "qualityLevel": "MEDIUM",
-    "reviewed": false,
-    "moduleId": 5,
-    "courseId": 5,
-    "updatedAt": "2026-05-18T00:00:00Z"
-  },
-  {
-    "exampleQuestionId": "frontend-upload-short-defense-001",
-    "title": "上传目录执行权限控制",
-    "stem": "为什么在文件上传防护中，需要限制上传目录的脚本执行权限？",
+    "exampleQuestionId": "ai-sa-ml-correlation-001",
+    "title": "相关性与因果性的区别",
+    "stem": "机器学习容易把相关性误当成因果性。请说明两者的区别，并举一个生活中容易混淆的例子。",
     "questionType": "SHORT_ANSWER",
     "difficulty": 3,
-    "knowledgeTags": ["文件上传", "Web安全", "执行权限"],
+    "knowledgeTags": ["机器学习", "因果推理", "人工智能"],
     "dimensionTags": ["knowledge_mastery", "troubleshooting"],
-    "standardAnswer": "限制上传目录的脚本执行权限，可以避免被上传的脚本文件被服务器当作程序执行，从而降低远程代码执行风险。",
-    "explanation": "上传防护不仅要校验文件，还要控制存储位置和执行权限，形成多层防御。",
+    "standardAnswer": "相关性指两个变量同时变化，因果性指一个变量的变化引起另一个变量变化。公鸡打鸣与太阳升起高度相关，但打鸣并不会引起日出。若把相关性当作因果性，模型在干预或预测新场景时就会出错，因此需要区分二者。",
+    "explanation": "本题对应第5讲对统计学习与因果的讨论，考查学生辨析易混概念的能力。",
     "gradingRubric": [
-      {
-        "point": "指出上传脚本被执行是核心风险",
-        "score": 40
-      },
-      {
-        "point": "说明禁用执行权限或隔离目录的作用",
-        "score": 40
-      },
-      {
-        "point": "能联系多层防御说明完整思路",
-        "score": 20
-      }
+      { "point": "能准确区分相关性与因果性的定义", "score": 40 },
+      { "point": "能举出一个相关但非因果的例子", "score": 35 },
+      { "point": "能说明混淆两者会带来什么问题", "score": 25 }
     ],
-    "source": "module",
-    "sourceDocument": "SecLab-FrontEnd-2/src/data/FileUploadExperiment.js:89",
-    "qualityLevel": "MEDIUM",
-    "reviewed": false,
-    "moduleId": 5,
+    "source": "course",
+    "sourceDocument": "第5讲 机器自我成长进步：机器学习",
+    "qualityLevel": "HIGH",
+    "reviewed": true,
+    "moduleId": null,
     "courseId": 5,
-    "updatedAt": "2026-05-18T00:00:00Z"
+    "updatedAt": "2026-11-30T00:00:00Z"
+  },
+  {
+    "exampleQuestionId": "ai-sa-robot-localization-001",
+    "title": "机器人定位与避障",
+    "stem": "智能机器人要在一个陌生房间里把物品送到指定位置，需要解决哪些问题？请结合定位与路径规划说明。",
+    "questionType": "SHORT_ANSWER",
+    "difficulty": 3,
+    "knowledgeTags": ["智能机器人", "定位与导航", "路径规划"],
+    "dimensionTags": ["knowledge_mastery", "troubleshooting"],
+    "standardAnswer": "机器人需要先通过编码器、惯性单元等传感器估计自身位置，建立对环境的空间表示，再在构型空间中规划一条不与障碍物碰撞的路径，最后控制轮子按路径移动。过程中若定位出现偏差，需要重新校正，否则会走错路线或撞到障碍物。",
+    "explanation": "本题对应第6讲，考查学生把定位、构型空间、路径规划串成完整任务链的能力。",
+    "gradingRubric": [
+      { "point": "能说明定位依赖哪些传感器信息", "score": 35 },
+      { "point": "能说明构型空间或避障的作用", "score": 35 },
+      { "point": "能指出定位偏差会带来什么后果", "score": 30 }
+    ],
+    "source": "course",
+    "sourceDocument": "第6讲 未来生活离不开的伙伴：智能机器人",
+    "qualityLevel": "HIGH",
+    "reviewed": true,
+    "moduleId": null,
+    "courseId": 6,
+    "updatedAt": "2026-11-30T00:00:00Z"
+  },
+  {
+    "exampleQuestionId": "ai-sa-mas-game-001",
+    "title": "多智能体中的博弈与共同知识",
+    "stem": "在多智能体环境中，为什么智能体需要推断其他智能体的想法？请结合博弈或共同知识举一个例子说明。",
+    "questionType": "SHORT_ANSWER",
+    "difficulty": 3,
+    "knowledgeTags": ["多智能体", "博弈论", "人工智能"],
+    "dimensionTags": ["ai_collaboration", "knowledge_mastery"],
+    "standardAnswer": "多智能体之间既可能合作也可能竞争，每个智能体的收益取决于其他智能体的选择，因此需要根据对方的策略推断来调整自己的行动。例如在博弈中要预判对方会怎么走；在需要共同知识的问题里，每个人还必须知道“别人也知道”，这种高阶推理才能让所有人同时得出正确结论。",
+    "explanation": "本题对应第7讲，考查学生对博弈与共同知识推理的理解，以及对他人心智建模的直觉。",
+    "gradingRubric": [
+      { "point": "能说明收益依赖他人选择，需要策略推断", "score": 40 },
+      { "point": "能给出博弈或共同知识的具体例子", "score": 35 },
+      { "point": "能提到需要推断他人知道什么（高阶推理）", "score": 25 }
+    ],
+    "source": "course",
+    "sourceDocument": "第7讲 机器世界不孤单：多智能体",
+    "qualityLevel": "HIGH",
+    "reviewed": true,
+    "moduleId": null,
+    "courseId": 7,
+    "updatedAt": "2026-11-30T00:00:00Z"
   }
 ]

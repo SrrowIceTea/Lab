@@ -83,10 +83,27 @@ if errorlevel 1 (
     echo [SKIP] frontend 5173 already in use
 )
 
+rem Wait for the dev server, then open the browser (localhost, NOT 127.0.0.1:
+rem Vite binds to ::1 by default on Windows, so 127.0.0.1 would fail).
+set "TRY=0"
+:wait_front
+netstat -ano | findstr /R /C:":5173 .*LISTENING" >nul
+if not errorlevel 1 goto front_ready
+set /a TRY+=1
+if %TRY% GEQ 20 goto front_ready
+ping -n 2 127.0.0.1 >nul
+goto wait_front
+
+:front_ready
+if /I "%OPEN_BROWSER%"=="false" goto skip_browser
+echo [OPEN] http://localhost:5173
+start "" http://localhost:5173
+:skip_browser
+
 echo.
 echo ============================================================
 echo   Done. Each service runs in its own window.
-echo   Frontend: http://127.0.0.1:5173
+echo   Frontend: http://localhost:5173
 echo   Teacher: admin / 123456
 echo   Student: 123456 / 123456
 echo   To stop a service, just close its window.
