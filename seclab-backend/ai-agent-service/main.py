@@ -21,7 +21,7 @@ from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, 
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.security.api_key import APIKeyHeader
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, UUID4
 from typing import Optional, Any, List
 
 from config import CORS_ORIGINS, SERVICE_HOST, SERVICE_PORT
@@ -29,6 +29,11 @@ import config
 import course_context
 import llm_client
 import video_companion_service
+from video_observation_repository import (
+    get_video_observation_summary,
+    list_video_observation_classes,
+    save_video_observation,
+)
 import answer_coach_service
 import document_rag_service
 import docker_tools
@@ -2305,6 +2310,65 @@ async def teacher_generated_questions(
         )
     except Exception as exc:
         raise _teacher_repo_error(exc)
+
+
+class VideoObservationSnapshot(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    sessionId: UUID4
+    teachingClassId: int = Field(gt=0, strict=True)
+    facing: int = Field(ge=0, le=86400, strict=True)
+    turned: int = Field(ge=0, le=86400, strict=True)
+    unknown: int = Field(ge=0, le=86400, strict=True)
+
+
+@app.get("/api/courses/{course_id}/video-observation/classes")
+def student_video_observation_classes(
+    course_id: int,
+    current_user: dict[str, Any] = Depends(require_authenticated_user),
+):
+    if current_user["role"] != "student":
+        raise HTTPException(status_code=403, detail="此功能面向学生账号。")
+    try:
+        return {"items": list_video_observation_classes(current_user["user_id"], course_id)}
+    except Exception as exc:
+        logger.exception("Could not load video observation classes")
+        raise _teacher_repo_error(exc) from exc
+
+
+@app.put("/api/courses/{course_id}/video-observation")
+def student_save_video_observation(
+    course_id: int,
+    body: VideoObservationSnapshot,
+    current_user: dict[str, Any] = Depends(require_authenticated_user),
+):
+    if current_user["role"] != "student":
+        raise HTTPException(status_code=403, detail="此功能面向学生账号。")
+    if not 1 <= body.facing + body.turned + body.unknown <= 86400:
+        raise HTTPException(status_code=422, detail="采样总数超出范围。")
+    try:
+        save_video_observation(
+            current_user["user_id"], body.teachingClassId, course_id, str(body.sessionId),
+            body.facing, body.turned, body.unknown,
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("Could not save video observation")
+        raise _teacher_repo_error(exc) from exc
+    return {"saved": True}
+
+
+@app.get("/api/teacher/teaching-classes/{class_id}/courses/{course_id}/video-observation")
+def teacher_video_observation_summary(
+    class_id: int,
+    course_id: int,
+    current_user: dict[str, Any] = Depends(require_teacher_user),
+):
+    try:
+        return get_video_observation_summary(current_user["user_id"], class_id, course_id)
+    except Exception as exc:
+        raise _teacher_repo_error(exc) from exc
 
 
 @app.get("/api/teacher/teaching-classes/{class_id}/courses/{course_id}/questions")

@@ -47,6 +47,7 @@ import LearningReplayTimeline from './components/LearningReplayTimeline.vue'
 import TeachingActionPanel from './components/TeachingActionPanel.vue'
 import CourseQuestionRecords from './components/CourseQuestionRecords.vue'
 import CourseAnalysisPanel from './components/CourseAnalysisPanel.vue'
+import VideoObservationChart from './components/VideoObservationChart.vue'
 import { findMatchingRiskItem, getAnalysisRefreshPresentation, getRiskPresentation } from './analysisPresentation'
 import '../teacher-page.css'
 
@@ -368,6 +369,9 @@ onMounted(() => void loadClasses())
       <div v-if="classDataLoading" class="panel loading-state">正在读取最新学习数据…</div>
 
       <template v-else-if="activeTab === 'class'">
+        <section v-if="selectedClassId && selectedCourseId && selectedCourseId <= 10" class="panel result-panel">
+          <VideoObservationChart :teaching-class-id="selectedClassId" :course-id="selectedCourseId" />
+        </section>
         <div v-if="classError" class="notice error analysis-notice">{{ classError }}</div>
         <div v-if="rebuildMessage" class="notice success analysis-notice">{{ rebuildMessage }}</div>
         <section class="panel result-panel"><CourseAnalysisPanel :data="classCourseAnalysis" :analysing="classCourseAnalysing" subject-label="班级" @analyse="runClassCourseAnalysis" /></section>

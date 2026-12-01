@@ -2,6 +2,7 @@ import axios from "axios";
 import type { RegisterForm } from "./types/auth";
 import { getStoredToken } from "./auth";
 import type { User } from "./types/user";
+import type { VideoObservationCounts } from "./utils/videoObservation";
 import type { Course as AdminCourse } from "./types/course";
 import type { Experiment as AdminExperiment } from "./types/experiment";
 import type { ModuleOverViewType } from "./pages/User/Modules/components/ModuleOverView";
@@ -21,6 +22,10 @@ const IMAGE_SERVICE_BASE_URL = import.meta.env.VITE_IMAGE_SERVICE_BASE_URL || "h
 const DOCKER_API_URL = import.meta.env.VITE_DOCKER_API_URL || "http://localhost:3000";
 // AI Agent / learning-event API server
 const AGENT_BASE_URL = import.meta.env.VITE_AGENT_BASE_URL || "http://localhost:8010";
+const VIDEO_OBSERVATION_AGENT_BASE_URL =
+    import.meta.env.DEV && import.meta.env.VITE_VIDEO_OBSERVATION_DEV_AGENT_PORT
+        ? "/api/video-observation-agent"
+        : AGENT_BASE_URL;
 
 const BASE_URL: string = API_BASE_URL;
 const IMAGE_URL = `${IMAGE_SERVICE_BASE_URL}/files/`;
@@ -2535,6 +2540,57 @@ export async function setGeneratedQuestionTypical(generatedQuestionId: string, t
 export async function getGeneratedQuestionSummary(teachingClassId: number): Promise<TeacherGeneratedQuestionSummary> {
     const response = await axios.get<TeacherGeneratedQuestionSummary>(
         `${AGENT_BASE_URL}/api/teacher/teaching-classes/${teachingClassId}/generated-question-summary`,
+        getTeacherAgentAuthConfig(),
+    );
+    return response.data;
+}
+
+export type VideoObservationClass = {
+    teachingClassId: number
+    className: string
+    academicYear: string
+    semester: number
+}
+
+export type VideoObservationSummary = VideoObservationCounts & { participantCount: number }
+
+export function getVideoObservationErrorMessage(error: unknown, fallback: string): string {
+    if (axios.isAxiosError(error) &&
+        error.response?.status === 404 &&
+        error.response.data?.detail === "Not Found") {
+        return "视频观察统计接口尚未生效。请重启 AI Agent 服务后重试。";
+    }
+    return getApiErrorMessage(error, fallback);
+}
+
+export async function listVideoObservationClasses(courseId: number): Promise<VideoObservationClass[]> {
+    const response = await axios.get<{ items: VideoObservationClass[] }>(
+        `${VIDEO_OBSERVATION_AGENT_BASE_URL}/api/courses/${courseId}/video-observation/classes`,
+        getBearerAuthConfig("当前没有登录态 token，无法加载教学班。"),
+    );
+    return response.data.items;
+}
+
+export function createVideoObservationUploader(courseId: number, teachingClassId: number, sessionId: string) {
+    const { headers } = getBearerAuthConfig("当前没有登录态 token，无法提交视频观察统计。");
+    const url = `${VIDEO_OBSERVATION_AGENT_BASE_URL}/api/courses/${courseId}/video-observation`;
+    return async (counts: VideoObservationCounts) => {
+        const response = await fetch(url, {
+            method: "PUT",
+            headers: { ...headers, "Content-Type": "application/json" },
+            body: JSON.stringify({ teachingClassId, sessionId, ...counts }),
+            keepalive: true,
+        });
+        if (!response.ok) throw new Error(`视频观察统计提交失败 (${response.status})`);
+    };
+}
+
+export async function getVideoObservationSummary(
+    teachingClassId: number,
+    courseId: number,
+): Promise<VideoObservationSummary> {
+    const response = await axios.get<VideoObservationSummary>(
+        `${VIDEO_OBSERVATION_AGENT_BASE_URL}/api/teacher/teaching-classes/${teachingClassId}/courses/${courseId}/video-observation`,
         getTeacherAgentAuthConfig(),
     );
     return response.data;

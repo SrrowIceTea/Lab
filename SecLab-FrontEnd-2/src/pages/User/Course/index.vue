@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { getCourseVideoUrl, getCourseVideoUrlCandidates } from '../../../utils/videoUrl'
+import VideoObservation from './VideoObservation.vue'
 import { setVideoPosition, clearVideoPosition, setLabContext } from '../../../composables/useLabState'
 
 // 定义课程接口
@@ -495,44 +496,6 @@ const startExperiment = (experimentId: number) => {
   router.push(`/user/module/${experimentId}`);
 };
 
-// 第 X 讲视频标题
-const VIDEO_TITLES: Record<number, string> = {
-  1: '第1讲 人工智能的现状、趋势与战略',
-  2: '第2讲 机器眼中的大千世界：计算机视觉',
-  3: '第3讲 语言与机器的火花碰撞：自然语言处理',
-  4: '第4讲 认知科学与 AI 世界的邀约：认知推理',
-  5: '第5讲 机器自我成长进步：机器学习',
-  6: '第6讲 未来生活离不开的伙伴：智能机器人',
-  7: '第7讲 机器世界不孤单：多智能体',
-  8: '第8讲 机器生活的世界：物理世界仿真模拟',
-  9: '第9讲 舞动科技的音符：人工智能音乐',
-  10: '第10讲 人工智能在北大',
-};
-
-// 第 X 讲视频简介
-const VIDEO_DESCRIPTIONS: Record<number, string> = {
-  1: '第1讲 人工智能的现状、趋势与战略 完整课程录像',
-  2: '计算机视觉 完整课程录像',
-  3: '自然语言处理 完整课程录像',
-  4: '认知推理 完整课程录像',
-  5: '机器学习 完整课程录像',
-  6: '智能机器人 完整课程录像',
-  7: '多智能体 完整课程录像',
-  8: '物理世界仿真模拟 完整课程录像',
-  9: '人工智能音乐 完整课程录像',
-  10: '第10讲 人工智能在北大 完整课程录像',
-};
-
-const getVideoTitle = (courseId: number | null, _videoIndex = 1) => {
-  if (!courseId) return '未知视频';
-  return VIDEO_TITLES[courseId] || '未知视频';
-};
-
-const getVideoDescription = (courseId: number | null, _videoIndex = 1) => {
-  if (!courseId) return '暂无描述';
-  return VIDEO_DESCRIPTIONS[courseId] || '暂无描述';
-};
-
 // 当前课程的视频地址（阿里云 OSS 公共读 bucket）
 const videoUrl = computed(() => {
   const id = course.value.id;
@@ -554,11 +517,18 @@ const AGENT_BASE_URL = import.meta.env.VITE_AGENT_BASE_URL || 'http://localhost:
 const videoRef = ref<HTMLVideoElement | null>(null)
 const currentSeconds = ref(0)
 const chapters = ref<Array<{ index: number; start: string; startSec: number; end: string; title: string }>>([])
+const activeChapterIndex = computed(() =>
+  chapters.value.reduce<number | null>(
+    (active, chapter) => chapter.startSec <= currentSeconds.value ? chapter.index : active,
+    null,
+  ),
+)
 const summary = ref('')
 const summaryLoading = ref(false)
-const companionOpen = ref(false)
+const questionInput = ref<HTMLInputElement | null>(null)
 const askQuestion = ref('')
 const askAnswer = ref('')
+const answerSeconds = ref(0)
 const asking = ref(false)
 const showSummary = ref(false)
 
@@ -614,15 +584,17 @@ onUnmounted(() => {
 })
 
 function openCompanion() {
-  companionOpen.value = true
   if (!askQuestion.value) askQuestion.value = '这里我没懂，请结合当前视频内容解释一下'
+  questionInput.value?.focus()
 }
 
 async function askAboutVideo() {
   const id = lectureId.value
   if (!id || !askQuestion.value.trim() || asking.value) return
+  const seconds = Math.floor(videoRef.value?.currentTime ?? currentSeconds.value)
   asking.value = true
   askAnswer.value = ''
+  answerSeconds.value = seconds
   try {
     const response = await fetch(`${AGENT_BASE_URL}/api/chat`, {
       method: 'POST',
@@ -638,7 +610,7 @@ async function askAboutVideo() {
           courseId: id,
           currentTask: '视频学习中'
         },
-        videoPosition: { lecture: id, seconds: currentSeconds.value }
+        videoPosition: { lecture: id, seconds }
       })
     })
     if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`)
@@ -711,268 +683,146 @@ async function askAboutVideo() {
       </div>
     </div>
 
-    <!-- 课程信息卡片 -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
-      <!-- 左侧：课程简介 -->
-      <div class="lg:col-span-1">
-        <div class="card bg-base-100 shadow-xl hover:shadow-2xl transition-all duration-300 h-full"
-            :class="{ 'slide-in-left': isContentVisible }">
-          <div class="card-body">
-            <!-- 课程简介 -->
-            <div class="mb-4">
-              <div class="flex items-center gap-3 mb-3">
-                <div class="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
-                  <i class="fas fa-info-circle text-xl text-primary"></i>
-                </div>
-                <h2 class="text-xl font-semibold">课程简介</h2>
-              </div>
-              <div class="pl-2 space-y-2 text-base-content/80 text-sm">
-                <p class="whitespace-pre-line">{{ course.description }}</p>
-              </div>
-            </div>
-            
-            <!-- 课程标签 -->
-            <div v-if="course.tags && course.tags.length > 0" class="mb-4">
-              <div class="flex items-center gap-2 mb-3">
-                <i class="fas fa-tags text-primary"></i>
-                <h3 class="font-medium">课程标签</h3>
-              </div>
-              <div class="flex flex-wrap gap-2 pl-2">
-                <span v-for="tag in course.tags" :key="tag" class="badge badge-outline">{{ tag }}</span>
-              </div>
-            </div>
-            
-            <!-- 课程信息 -->
-            <div class="grid grid-cols-1 gap-2 mb-4">
-              <div v-if="course.instructor" class="flex items-center gap-2">
-                <i class="fas fa-chalkboard-teacher w-5 text-center text-primary"></i>
-                <span class="text-sm">讲师：{{ course.instructor }}</span>
-              </div>
-              <div v-if="course.difficulty" class="flex items-center gap-2">
-                <i class="fas fa-signal w-5 text-center text-primary"></i>
-                <span class="text-sm">
-                  难度：
-                  <span class="text-yellow-500">{{ getDifficultyStars(course.difficulty) }}</span>
-                  ({{ getDifficultyText(course.difficulty) }})
-                </span>
-              </div>
-              <div v-if="course.costTime" class="flex items-center gap-2">
-                <i class="fas fa-clock w-5 text-center text-primary"></i>
-                <span class="text-sm">课时：{{ course.costTime }}</span>
-              </div>
-              <div v-if="course.type" class="flex items-center gap-2">
-                <i class="fas fa-bookmark w-5 text-center text-primary"></i>
-                <span class="text-sm">类型：{{ getTypeName(course.type) }}</span>
-              </div>
-              <div v-if="course.schedule" class="flex items-center gap-2">
-                <i class="fas fa-calendar-alt w-5 text-center text-primary"></i>
-                <span class="text-sm">课程安排：{{ course.schedule }}</span>
-              </div>
-            </div>
-            
-            <!-- 课程资源 -->
-            <div v-if="courseResources.length > 0" class="mb-4">
-              <div class="flex items-center gap-2 mb-3">
-                <i class="fas fa-download text-primary"></i>
-                <h3 class="font-medium">课程资源</h3>
-              </div>
-              <div class="space-y-2 pl-2">
-                <div v-for="resource in courseResources" :key="resource.name"
-                    class="bg-base-200 p-2 rounded-lg flex justify-between items-center hover:bg-base-300 transition-colors">
-                  <div class="flex items-center gap-2">
-                    <i :class="`fas fa-${resource.icon} text-primary`"></i>
-                    <span class="text-sm">{{ resource.name }}</span>
-                  </div>
-                  <div class="flex items-center">
-                    <span v-if="resource.size" class="text-xs text-base-content/60 mr-2">{{ resource.size }}</span>
-                    <button class="btn btn-xs btn-ghost btn-circle">
-                      <i class="fas fa-download"></i>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-            
-            <!-- 进度 -->
-            <div class="mt-auto">
-              <div class="flex items-center justify-between mb-2">
-                <span class="text-sm font-medium">学习进度</span>
-                <span class="text-sm font-bold text-primary">{{ learningProgress }}%</span>
-              </div>
-              <div class="w-full bg-base-200 rounded-full h-2.5">
-                <div class="bg-primary h-2.5 rounded-full" :style="{ width: `${learningProgress}%` }"></div>
-              </div>
-            </div>
+    <section class="mb-5 min-w-0 rounded-xl border border-base-300 bg-base-100 p-4 sm:px-5" aria-labelledby="course-intro-heading">
+      <div class="mb-3 flex items-center gap-2">
+        <i class="fas fa-info-circle text-primary" aria-hidden="true"></i>
+        <h2 id="course-intro-heading" class="text-lg font-semibold">课程简介</h2>
+      </div>
+      <p class="whitespace-pre-line text-sm leading-relaxed text-base-content/80">{{ course.description }}</p>
+      <dl class="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-base-content/75">
+        <div v-if="course.instructor" class="flex flex-wrap gap-x-2"><dt class="font-medium">讲师</dt><dd>{{ course.instructor }}</dd></div>
+        <div v-if="course.difficulty" class="flex flex-wrap gap-x-2">
+          <dt class="font-medium">难度</dt>
+          <dd><span aria-hidden="true" class="mr-1 text-yellow-500">{{ getDifficultyStars(course.difficulty) }}</span>{{ getDifficultyText(course.difficulty) }}</dd>
+        </div>
+        <div v-if="course.costTime" class="flex gap-2"><dt class="font-medium">课时</dt><dd>{{ course.costTime }}</dd></div>
+        <div v-if="course.type" class="flex flex-wrap gap-x-2"><dt class="font-medium">类型</dt><dd>{{ getTypeName(course.type) }}</dd></div>
+        <div v-if="course.schedule" class="flex flex-wrap gap-x-2"><dt class="font-medium">课程安排</dt><dd>{{ course.schedule }}</dd></div>
+      </dl>
+      <ul v-if="course.tags && course.tags.length" aria-label="课程标签" class="mt-4 flex flex-wrap gap-2">
+        <li v-for="tag in course.tags" :key="tag" class="badge badge-outline">{{ tag }}</li>
+      </ul>
+    </section>
+
+    <div class="course-watch mb-6" :class="{ 'course-watch--has-sidebar': videoUrl }">
+      <section class="min-w-0 rounded-xl border border-base-300 bg-base-100" aria-labelledby="course-video-heading">
+        <div class="flex flex-wrap items-center gap-2 px-4 py-3 sm:px-5">
+          <i class="fas fa-video text-primary" aria-hidden="true"></i>
+          <h2 id="course-video-heading" class="text-lg font-semibold">课程视频</h2>
+          <span v-if="videoUrl" class="ml-auto font-mono text-sm tabular-nums text-base-content/70">
+            {{ formatTime(currentSeconds) }}
+          </span>
+          <button v-if="videoUrl" type="button" class="btn btn-sm btn-ghost shrink-0 text-primary" aria-controls="course-video-qa" @click="openCompanion">
+            <i class="fas fa-question-circle" aria-hidden="true"></i>讲中答疑
+          </button>
+        </div>
+
+        <div class="aspect-video w-full bg-black">
+          <video
+            v-if="videoUrl"
+            :key="videoUrl"
+            ref="videoRef"
+            class="block h-full w-full object-contain"
+            controls
+            playsinline
+            @timeupdate="onVideoTimeUpdate"
+          >
+            <source v-for="url in videoUrls" :key="url" :src="url" type="video/mp4" />
+            您的浏览器不支持 HTML5 视频播放。
+          </video>
+          <div v-else class="grid h-full place-items-center bg-base-200 text-sm text-base-content/70">
+            该课程暂无视频
           </div>
         </div>
-      </div>
 
-      <!-- 右侧：视频区域（占据2/3宽度） -->
-      <div class="lg:col-span-2">
-        <!-- 课程视频卡片 -->
-        <div class="card bg-base-100 shadow-xl hover:shadow-2xl transition-all duration-300 h-full"
-             :class="{ 'slide-in-right': isContentVisible }">
-          <div class="card-body p-4">
-            <div class="flex items-center gap-2 mb-3">
-              <i class="fas fa-video text-xl text-primary"></i>
-              <h2 class="text-xl font-semibold">课程视频</h2>
-              <span class="badge badge-primary badge-sm ml-2">视频教程</span>
-            </div>
-            
-            <!-- 视频区域 -->
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-              <!-- 主视频区域 -->
-              <div class="lg:col-span-3">
-                <div class="bg-base-200 rounded-xl overflow-hidden shadow-lg">
-                  <!-- 视频播放器区域 -->
-                  <div class="aspect-video w-full">
-                    <video
-                      v-if="videoUrl"
-                      ref="videoRef"
-                      class="w-full"
-                      controls
-                      :key="videoUrl"
-                      @timeupdate="onVideoTimeUpdate"
-                    >
-                      <source v-for="url in videoUrls" :key="url" :src="url" type="video/mp4" />
-                      您的浏览器不支持 HTML5 视频播放。
-                    </video>
-                    <div v-else class="w-full h-full flex items-center justify-center bg-base-300">
-                      <div class="text-center p-6">
-                        <i class="fas fa-video-slash text-4xl text-base-content/50 mb-3"></i>
-                        <p class="text-base-content/70">该课程暂无视频</p>
-                      </div>
-                    </div>
-                  </div>
-                  <!-- 视频信息 -->
-                  <div class="p-4">
-                    <h3 class="font-medium text-lg mb-2">{{ course.name }} · 主讲视频</h3>
-                    <div class="flex items-center justify-between text-sm text-base-content/80 mb-3">
-                      <div class="flex items-center gap-3">
-                        <span><i class="fas fa-clock mr-1"></i> 完整版</span>
-                        <span><i class="fas fa-graduation-cap mr-1"></i> 校本微课</span>
-                      </div>
-                      <div class="flex items-center gap-2">
-                        <button class="btn btn-xs btn-outline btn-circle">
-                          <i class="fas fa-thumbs-up"></i>
-                        </button>
-                        <button class="btn btn-xs btn-outline btn-circle">
-                          <i class="fas fa-share"></i>
-                        </button>
-                      </div>
-                    </div>
-                    <p class="text-sm text-base-content/70">
-                      本视频为《“立心之约”中学生 AI 微课十讲》配套课程录像，建议边看边记录关键概念，并在观看后完成本讲配套的课堂实践任务。
-                    </p>
-
-                    <!-- 视频伴侣工具条 -->
-                    <div class="flex flex-wrap gap-2 mt-4 pt-3 border-t border-base-300">
-                      <button class="btn btn-sm btn-outline" @click="showSummary = !showSummary">
-                        <i class="fas fa-list-alt mr-1"></i>{{ showSummary ? '收起导读' : '三分钟导读' }}
-                      </button>
-                      <button class="btn btn-sm btn-primary" @click="openCompanion">
-                        <i class="fas fa-question-circle mr-1"></i>这里没懂？问 AI
-                      </button>
-                      <span class="badge badge-ghost badge-sm ml-auto">
-                        <i class="fas fa-clock mr-1"></i>{{ formatTime(currentSeconds) }}
-                      </span>
-                    </div>
-
-                    <!-- 三分钟导读 -->
-                    <div v-if="showSummary" class="mt-3 p-4 rounded-lg bg-primary/5 border border-primary/20">
-                      <div class="flex items-center gap-2 mb-2">
-                        <i class="fas fa-robot text-primary"></i>
-                        <span class="font-medium text-sm">本讲导读</span>
-                      </div>
-                      <p v-if="summary" class="text-sm text-base-content/80 leading-relaxed">{{ summary }}</p>
-                      <p v-else class="text-sm text-base-content/50">摘要加载中或暂不可用…</p>
-                    </div>
-
-                    <!-- 章节索引 -->
-                    <div v-if="chapters.length" class="mt-4">
-                      <div class="flex items-center gap-2 mb-2">
-                        <i class="fas fa-list text-primary"></i>
-                        <span class="font-medium text-sm">章节索引（点击跳转）</span>
-                      </div>
-                      <div class="flex flex-wrap gap-2">
-                        <button
-                          v-for="ch in chapters"
-                          :key="ch.index"
-                          class="btn btn-xs btn-outline"
-                          @click="seekTo(ch.startSec)"
-                        >
-                          <span class="text-primary mr-1">{{ ch.start }}</span>{{ ch.title }}
-                        </button>
-                      </div>
-                    </div>
-
-                    <!-- 讲中答疑面板 -->
-                    <div v-if="companionOpen" class="mt-4 p-4 rounded-lg bg-base-200">
-                      <div class="flex items-center justify-between mb-2">
-                        <div class="flex items-center gap-2">
-                          <i class="fas fa-robot text-primary"></i>
-                          <span class="font-medium text-sm">讲中答疑 · 基于当前画面</span>
-                          <span class="badge badge-primary badge-sm">{{ formatTime(currentSeconds) }}</span>
-                        </div>
-                        <button class="btn btn-ghost btn-xs" @click="companionOpen = false">
-                          <i class="fas fa-times"></i>
-                        </button>
-                      </div>
-                      <div class="flex gap-2 mb-3">
-                        <input
-                          v-model="askQuestion"
-                          class="input input-bordered input-sm flex-1"
-                          placeholder="输入你的问题..."
-                          @keyup.enter="askAboutVideo"
-                        />
-                        <button class="btn btn-primary btn-sm" :disabled="asking || !askQuestion.trim()" @click="askAboutVideo">
-                          {{ asking ? '思考中…' : '提问' }}
-                        </button>
-                      </div>
-                      <div v-if="askAnswer" class="p-3 rounded bg-base-100 text-sm leading-relaxed whitespace-pre-wrap">{{ askAnswer }}</div>
-                      <p v-else class="text-xs text-base-content/50">
-                        AI 会结合你当前播放位置附近讲的内容来回答，越具体的问题效果越好。
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-            
-            <!-- 本讲视频 -->
-            <div class="mt-5 mb-3">
-              <div class="flex items-center justify-between mb-3">
-                <div class="flex items-center gap-2">
-                  <i class="fas fa-list text-primary"></i>
-                  <h3 class="font-medium text-lg">{{ course.name }} · 本讲视频</h3>
-                </div>
-                <span class="badge badge-sm">{{ videoUrl ? '1 个视频' : '暂无视频' }}</span>
-              </div>
-              
-              <!-- 视频列表 -->
-              <div v-if="videoUrl" class="grid grid-cols-1 gap-3">
-                <div class="bg-base-200 p-3 rounded-lg border-l-4 border-primary">
-                  <div class="flex items-center gap-2 mb-2">
-                    <div class="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center">
-                      <i class="fas fa-play-circle text-primary"></i>
-                    </div>
-                    <div>
-                      <h4 class="font-medium">{{ getVideoTitle(course.id, 1) }}</h4>
-                      <span class="text-xs text-base-content/60">完整课程录像 · 高清</span>
-                    </div>
-                  </div>
-                  <p class="text-xs text-base-content/70 line-clamp-2">{{ getVideoDescription(course.id, 1) }}</p>
-                </div>
-              </div>
-              <div v-else class="bg-base-200 p-6 rounded-lg text-center">
-                <i class="fas fa-film text-4xl text-base-content/30 mb-3"></i>
-                <p class="text-base-content/70">该课程暂无视频</p>
-              </div>
-            </div>
+        <div v-if="videoUrl" class="space-y-3 px-4 py-3 sm:px-5">
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" class="btn btn-sm btn-outline" :aria-expanded="showSummary" @click="showSummary = !showSummary">
+              <i class="fas fa-list-alt" aria-hidden="true"></i>{{ showSummary ? '收起导读' : '三分钟导读' }}
+            </button>
           </div>
+
+          <section v-if="showSummary" class="rounded-lg border border-primary/20 bg-primary/5 p-3">
+            <h3 class="mb-1 text-sm font-medium">本讲导读</h3>
+            <p class="text-sm leading-relaxed text-base-content/75">{{ summary || '摘要加载中或暂不可用…' }}</p>
+          </section>
+
+          <section id="course-video-qa" aria-labelledby="course-video-qa-heading" class="space-y-3 rounded-lg border border-base-300 bg-base-200 p-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 id="course-video-qa-heading" class="text-sm font-medium">按当前进度问 AI</h3>
+              <span class="badge badge-primary badge-sm">当前 {{ formatTime(currentSeconds) }}</span>
+            </div>
+            <form class="flex gap-2" @submit.prevent="askAboutVideo">
+              <input
+                ref="questionInput"
+                v-model="askQuestion"
+                class="input input-bordered input-sm min-w-0 flex-1"
+                aria-label="讲中答疑问题"
+                aria-describedby="course-video-qa-hint"
+                placeholder="例如：刚才这个例子是什么意思？"
+              />
+              <button type="submit" class="btn btn-primary btn-sm shrink-0" :disabled="asking || !askQuestion.trim()">
+                {{ asking ? '思考中…' : '提问' }}
+              </button>
+            </form>
+            <p id="course-video-qa-hint" class="text-xs text-base-content/65">AI 会结合提交时播放位置附近的课程转写回答。</p>
+            <div v-if="askAnswer" class="space-y-1 rounded-lg bg-base-100 p-3">
+              <p class="text-xs text-base-content/65">提问时刻 {{ formatTime(answerSeconds) }}</p>
+              <p class="whitespace-pre-wrap text-sm leading-relaxed">{{ askAnswer }}</p>
+            </div>
+          </section>
         </div>
-      </div>
+      </section>
+
+      <aside v-if="videoUrl" class="grid min-w-0 content-start gap-4" aria-label="视频章节与摄像头">
+        <nav class="min-w-0 rounded-xl border border-base-300 bg-base-100 p-4" aria-labelledby="course-chapter-heading">
+          <div class="flex items-center gap-2">
+            <i class="fas fa-list text-primary" aria-hidden="true"></i>
+            <h2 id="course-chapter-heading" class="text-base font-semibold">章节索引</h2>
+          </div>
+          <ol v-if="chapters.length" class="course-chapter-list mt-3 space-y-1 overflow-y-auto pr-1">
+            <li v-for="ch in chapters" :key="ch.index">
+              <button
+                type="button"
+                class="grid w-full grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded-lg px-3 py-2 text-left text-sm leading-snug transition-colors hover:bg-base-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary/70"
+                :class="ch.index === activeChapterIndex ? 'bg-primary/10 font-medium' : 'text-base-content/80'"
+                :aria-current="ch.index === activeChapterIndex ? 'true' : undefined"
+                @click="seekTo(ch.startSec)"
+              >
+                <span class="font-mono text-xs leading-[1.375rem] tabular-nums text-primary">{{ ch.start }}</span>
+                <span class="min-w-0 break-words">{{ ch.title }}</span>
+              </button>
+            </li>
+          </ol>
+          <p v-else class="mt-3 text-sm text-base-content/60">暂无可用章节</p>
+        </nav>
+
+        <VideoObservation v-if="lectureId" :key="lectureId" :course-id="lectureId" :player="videoRef" />
+      </aside>
     </div>
+
+    <section class="mb-8 grid items-start gap-4 rounded-xl border border-base-300 bg-base-100 p-4 sm:px-5 md:grid-cols-[minmax(10rem,16rem)_minmax(0,1fr)]" aria-label="学习进度和课程资源">
+      <div>
+        <div class="mb-2 flex items-center justify-between text-sm">
+          <span class="font-medium">学习进度</span>
+          <span class="font-semibold tabular-nums text-primary">{{ learningProgress }}%</span>
+        </div>
+        <progress class="progress progress-primary block w-full" aria-label="学习进度" :value="learningProgress" max="100"></progress>
+      </div>
+      <div v-if="courseResources.length" class="min-w-0 border-t border-base-300 pt-4 md:border-l md:border-t-0 md:pl-5 md:pt-0">
+        <h2 class="mb-2 text-sm font-medium">课程资源</h2>
+        <ul class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <li v-for="resource in courseResources" :key="resource.name" class="flex min-w-0 items-center gap-2 rounded-lg bg-base-200 px-2 py-1.5">
+            <i :class="`fas fa-${resource.icon} shrink-0 text-primary`" aria-hidden="true"></i>
+            <span class="min-w-0 flex-1 break-words text-xs">{{ resource.name }}</span>
+            <span v-if="resource.size" class="shrink-0 text-[0.65rem] text-base-content/60">{{ resource.size }}</span>
+            <button type="button" class="btn btn-ghost btn-xs btn-square shrink-0" :aria-label="`下载${resource.name}`">
+              <i class="fas fa-download" aria-hidden="true"></i>
+            </button>
+          </li>
+        </ul>
+      </div>
+    </section>
 
     <!-- 模块列表 -->
     <div class="card bg-base-100 shadow-xl hover:shadow-2xl transition-shadow duration-300"
@@ -1113,6 +963,28 @@ async function askAboutVideo() {
   margin: 0 auto;
 }
 
+.course-watch {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem;
+}
+
+.course-chapter-list {
+  max-height: 15rem;
+  scrollbar-gutter: stable;
+}
+
+@media (min-width: 64rem) {
+  .course-watch--has-sidebar {
+    grid-template-columns: minmax(0, 1fr) clamp(16rem, 25vw, 22rem);
+  }
+
+  .course-chapter-list {
+    max-height: 19rem;
+  }
+}
+
 html, body {
   overflow-x: hidden;
   margin: 0;
@@ -1128,11 +1000,6 @@ html, body {
 /* 从上滑入动画 */
 .slide-in-top {
   animation: slideInTop 0.5s ease-out;
-}
-
-/* 从左滑入动画 */
-.slide-in-left {
-  animation: slideInLeft 0.5s ease-out;
 }
 
 /* 从右滑入动画 */
@@ -1167,17 +1034,6 @@ html, body {
   }
   to {
     transform: translateY(0);
-    opacity: 1;
-  }
-}
-
-@keyframes slideInLeft {
-  from {
-    transform: translateX(-20px);
-    opacity: 0;
-  }
-  to {
-    transform: translateX(0);
     opacity: 1;
   }
 }

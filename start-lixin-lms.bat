@@ -67,6 +67,14 @@ if errorlevel 1 (
     echo [SKIP] ai-agent 8010 already in use
 )
 
+if exist "%FRONTEND%\.env.development.local" (
+    findstr /B /C:"VITE_VIDEO_OBSERVATION_DEV_AGENT_PORT=" "%FRONTEND%\.env.development.local" >nul
+    if not errorlevel 1 (
+        echo [CHECK] local video observation service
+        start "LMS-video-observation" /D "%BACKEND%\ai-agent-service" cmd /c "set PYTHONIOENCODING=utf-8&& python video_observation_dev.py"
+    )
+)
+
 netstat -ano | findstr /R /C:":5173 .*LISTENING" >nul
 if errorlevel 1 (
     echo [START] frontend 5173
